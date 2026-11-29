@@ -11,6 +11,10 @@ The youtube-upload workflow downloads the assets with GITHUB_TOKEN into one fold
   then its SRT goes up as captions. result.json is written after every call that changes it, so a re-run skips
   what is already up. The exit code is 0 only when every item is uploaded (``complete: true``); the workflow
   deletes the draft release only then.
+- Daily limit: when YouTube answers uploadLimitExceeded (the channel's uploads) or quotaExceeded (the project's
+  units), the run stops calling at once. Nothing counts as failed: the exit code is 3 (``LIMIT_EXIT``), the step
+  output gets ``limit=true``, and the next run continues where this one stopped. Captions stopped by the limit are
+  kept as ``captions_pending`` and added by the next run; a playlist step stopped by it is retried like a failed one.
 - --publish-at moves the whole batch so that its earliest item goes out at that time, keeping the spacing.
 - A publish time in the past is refused for that item (no back-posting).
 - An item with ``playlist`` lands in that playlist: found by exact title among the channel's own playlists
@@ -51,10 +55,12 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from .common import ROOT, Context, PublishError, default_env, load_config, paused
-from .youtube import (CAPTIONS_UNITS, DAILY_UNITS, LIST_UNITS, PLAYLIST_INSERT_UNITS, UPLOADS_PER_DAY, access_token,
-                      add_to_playlist, create_playlist, insert_captions, playlist_has_video, playlist_pages, upload_video)
+from .youtube import (CAPTIONS_UNITS, DAILY_UNITS, LIST_UNITS, PLAYLIST_INSERT_UNITS, UPLOADS_PER_DAY, DailyLimit,
+                      access_token, add_to_playlist, create_playlist, insert_captions, playlist_has_video,
+                      playlist_pages, upload_video)
 
 VERSION = 1
+LIMIT_EXIT = 3  # stopped at a daily limit, nothing failed: the next run continues
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 LANG_RE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
 KINDS = ("video", "short")
@@ -251,19 +257,28 @@ def in_playlist(it: dict, done: dict | None) -> bool:
     return got.get("added") is True and got.get("title") == it["playlist"]["title"]
 
 
+def finished(it: dict, done: dict | None) -> bool:
+    """The item needs no more calls: uploaded, captions not waiting for the limit, in its playlist."""
+    return bool(done and done.get("video_id")) and not done.get("captions_pending") and in_playlist(it, done)
+
+
+def captions_cell(done: dict) -> str:
+    return "waiting" if done.get("captions_pending") else "yes" if done.get("captions") else "no"
+
+
 def playlist_cell(it: dict, done: dict) -> str:
     if not it.get("playlist"):
         return "-"
     return f"{it['playlist']['title']} ({'added' if in_playlist(it, done) else 'not added'})"
 
 
-def summary_table(result: dict, items: list[dict], live: bool) -> str:
+def summary_table(result: dict, items: list[dict], live: bool, limit: str | None = None) -> str:
     rows = ["| item | kind | publish at (UTC) | video | captions | playlist |", "| --- | --- | --- | --- | --- | --- |"]
     for it in items:
         done = result["items"].get(it["key"], {})
         when = youtube_time(parse_time(it["publish_at"], it["key"]))
         video = done.get("video_id") or ("not uploaded" if live else "dry run")
-        rows.append(f"| {it['key']} | {it['kind']} | {when} | {video} | {'yes' if done.get('captions') else 'no'} "
+        rows.append(f"| {it['key']} | {it['kind']} | {when} | {video} | {captions_cell(done)} "
                     f"| {playlist_cell(it, done)} |")
     q = result["quota"]
     rows.append("")
@@ -275,6 +290,9 @@ def summary_table(result: dict, items: list[dict], live: bool) -> str:
     rows.append(f"Quota this batch: {q['videos_insert']} videos.insert (of {UPLOADS_PER_DAY} uploads a day), "
                 f"{q['captions_insert']} captions.insert{playlist_calls} = {q['units']} units (of {DAILY_UNITS:,} a day).")
     rows.append(f"Complete: {'yes' if result['complete'] else 'no'}.")
+    if limit:
+        left = [it["key"] for it in items if not finished(it, result["items"].get(it["key"]))]
+        rows.append(f"Daily limit reached ({limit}). {len(left)} item(s) wait for the next run: {', '.join(left)}.")
     return "\n".join(rows) + "\n"
 
 
@@ -350,13 +368,15 @@ def playlist_plan(it: dict) -> str:
 def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, result_path: Path | None = None,
         summary: Path | None = None, github_output: Path | None = None) -> int:
     """Upload the batch (live) or print its plan (dry run). Returns the exit code: 0 only if nothing failed and,
-    when live, every item is uploaded."""
+    when live, every item is uploaded; LIMIT_EXIT when a daily limit stopped an otherwise clean run."""
     result_path = result_path or assets / "result.json"
 
-    def finish(code: int, complete: bool = False) -> int:
+    def finish(code: int, complete: bool = False, limited: bool = False) -> int:
         if github_output:
             with open(github_output, "a", encoding="utf-8") as fh:
                 fh.write(f"complete={'true' if complete else 'false'}\n")
+                if limited:
+                    fh.write("limit=true\n")
         return code
 
     if paused(ctx.root):
@@ -370,32 +390,68 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
         ctx.say(f"FAIL {exc}")
         return finish(1)
     ctx.say(f"{'LIVE' if ctx.live else 'DRY RUN'}: {len(items)} item(s) of job {manifest['job']} from release {tag}")
-    failures, auth = 0, None
+    failures, auth, limit = 0, None, None
 
     def get_auth() -> dict:
         nonlocal auth
         auth = auth or {"Authorization": f"Bearer {access_token(ctx)}"}
         return auth
 
+    def stop(key: str, what: str, exc: DailyLimit) -> None:
+        nonlocal limit
+        limit = str(exc)
+        ctx.say(f"  LIMIT {key}: {what} ({limit}); no more calls in this run, the next run continues here")
+
+    def captions_step(it: dict, entry: dict) -> None:
+        lang = it["language"]
+        result["quota"]["captions_insert"] += 1
+        result["quota"]["units"] += CAPTIONS_UNITS
+        try:
+            insert_captions(ctx, entry["video_id"], assets / it["captions"], lang, LANG_NAMES.get(lang, lang),
+                            get_auth())
+            entry["captions"] = True
+            entry.pop("captions_pending", None)
+            ctx.say(f"       captions {it['captions']} added; quota: captions.insert, {CAPTIONS_UNITS} units")
+        except DailyLimit as exc:
+            entry["captions_pending"] = True
+            stop(it["key"], f"the video is up as {entry['video_id']}, its captions wait", exc)
+        except Exception as exc:  # noqa: BLE001 - the video is up; captions can be added in Studio
+            entry.pop("captions_pending", None)
+            ctx.say(f"  WARN {it['key']}: captions were refused ({str(exc)[:160]}); upload {it['captions']} in Studio "
+                    f"(quota: captions.insert, {CAPTIONS_UNITS} units)")
+        save(result_path, result)
+
     def playlist_step(it: dict, entry: dict) -> None:
         nonlocal failures
         try:
             put_in_playlist(ctx, it, entry, result, get_auth(), lambda: save(result_path, result))
+        except DailyLimit as exc:
+            save(result_path, result)
+            stop(it["key"], f"the video is up as {entry['video_id']}, its playlist step waits", exc)
         except (PublishError, OSError, KeyError, ValueError) as exc:
             ctx.say(f"  FAIL {it['key']}: the video is up as {entry['video_id']}, but the playlist step failed "
                     f"({str(exc)[:200]}); run the workflow again to retry only that step")
             failures += 1
 
     for it in items:
+        if limit:
+            break
         key, when = it["key"], parse_time(it["publish_at"], it["key"])
         done = result["items"].get(key)
         if done and done.get("video_id"):
-            if in_playlist(it, done):
+            if finished(it, done):
                 ctx.say(f"  {key}: already uploaded as {done['video_id']}, skipped")
-            elif not ctx.live:
-                ctx.say(f"  DRY RUN {key}: already uploaded as {done['video_id']}; {playlist_plan(it)}")
-            else:
-                ctx.say(f"  {key}: already uploaded as {done['video_id']}; adding it to its playlist")
+                continue
+            steps = (["captions"] if done.get("captions_pending") else []) + ([] if in_playlist(it, done) else ["playlist"])
+            if not ctx.live:
+                plan = f"; {playlist_plan(it)}" if "playlist" in steps else ""
+                ctx.say(f"  DRY RUN {key}: already uploaded as {done['video_id']}; would finish {' and '.join(steps)}"
+                        + plan)
+                continue
+            ctx.say(f"  {key}: already uploaded as {done['video_id']}; finishing {' and '.join(steps)}")
+            if done.get("captions_pending"):
+                captions_step(it, done)
+            if not limit and not in_playlist(it, done):
                 playlist_step(it, done)
             continue
         if when <= ctx.now:
@@ -412,6 +468,9 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
             continue
         try:
             video_id = upload_video(ctx, assets / it["video"], body_for(ctx, it), get_auth())
+        except DailyLimit as exc:
+            stop(key, "not uploaded", exc)
+            break
         except (PublishError, OSError, KeyError, ValueError) as exc:
             ctx.say(f"  FAIL {key}: {str(exc)[:300]}")
             failures += 1
@@ -425,32 +484,24 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
         result["items"][key] = entry
         save(result_path, result)  # the video is up: never upload it again, whatever happens next
         if it.get("captions"):
-            lang = it["language"]
-            result["quota"]["captions_insert"] += 1
-            result["quota"]["units"] += CAPTIONS_UNITS
-            try:
-                insert_captions(ctx, video_id, assets / it["captions"], lang, LANG_NAMES.get(lang, lang), auth)
-                entry["captions"] = True
-                ctx.say(f"       captions {it['captions']} added; quota: captions.insert, {CAPTIONS_UNITS} units")
-            except Exception as exc:  # noqa: BLE001 - the video is up; captions can be added in Studio
-                ctx.say(f"  WARN {key}: captions were refused ({str(exc)[:160]}); upload {it['captions']} in Studio "
-                        f"(quota: captions.insert, {CAPTIONS_UNITS} units)")
-            save(result_path, result)
-        if it.get("playlist"):
+            captions_step(it, entry)
+        if it.get("playlist") and not limit:
             playlist_step(it, entry)
     complete = False
     if ctx.live:
-        complete = all(result["items"].get(it["key"], {}).get("video_id") and in_playlist(it, result["items"][it["key"]])
-                       for it in items)
+        complete = all(finished(it, result["items"].get(it["key"])) for it in items)
         result["complete"] = complete
         save(result_path, result)
-    table = summary_table(result, items, ctx.live)
+    table = summary_table(result, items, ctx.live, limit)
     ctx.say(table)
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
             fh.write(f"## YouTube upload {tag} ({'live' if ctx.live else 'dry run'})\n\n{table}")
+    limited = bool(limit) and not complete
     if failures:
-        return finish(1, complete)
+        return finish(1, complete, limited)
+    if limited:
+        return finish(LIMIT_EXIT, complete, limited)
     return finish(0 if complete or not ctx.live else 1, complete)
 
 
@@ -466,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--live", action="store_true", help="really upload; without it nothing is called")
     ap.add_argument("--result", type=Path, help="result file (default: <assets>/result.json)")
     ap.add_argument("--summary", type=Path, help="append a markdown summary here (the job summary in Actions)")
-    ap.add_argument("--github-output", type=Path, help="append complete=true|false here (step outputs in Actions)")
+    ap.add_argument("--github-output", type=Path, help="append complete=true|false (and limit=true at a daily limit) here (step outputs in Actions)")
     args = ap.parse_args(argv)
     session = requests.Session()
     session.request = _with_timeout(session.request)

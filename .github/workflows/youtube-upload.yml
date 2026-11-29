@@ -1,27 +1,41 @@
 name: youtube-upload
 
-# Uploads one staged video batch to YouTube as PRIVATE videos with publishAt; YouTube makes them public at that time.
-# nghiep-motion-studio (`motion-studio stage-upload`) stages the batch as a DRAFT release of this repository: the mp4s,
-# their SRTs and manifest.json. Draft releases and their assets are visible only to people with push access.
-# Run by hand only, after the author approves the weekly batch:
-#   gh workflow run youtube-upload.yml -f tag=<tag> -f live=true
-# Without live=true it is a dry run: the batch is downloaded and checked, the plan is printed, nothing is called.
-# publish_at moves the whole batch (its earliest item goes public then, the spacing stays).
-# result.json is kept on the draft release after every run, so a re-run skips what is already up. The draft release
+# Uploads staged video batches to YouTube as PRIVATE videos with publishAt; YouTube makes them public at that time.
+# nghiep-motion-studio (`motion-studio stage-upload`) stages each batch as a DRAFT release of this repository, tagged
+# yt-<job>-<lang>: the mp4s, their SRTs and manifest.json (uploaded last). Staging is the author's approval of a batch.
+# Draft releases and their assets are visible only to people with push access.
+#
+# Every day (schedule) the run drains the queue: every staged draft release that holds manifest.json, oldest first
+# (publish/youtube_queue.py), live. When YouTube says a daily limit is used up (uploadLimitExceeded for the channel's
+# uploads, quotaExceeded for the project's units) the run stops calling, lists what is left in the job summary and
+# ends green; the next day's run continues. A batch that fails (bad manifest, publish time in the past) turns the run
+# red but does not block the batches after it.
+# By hand:
+#   gh workflow run youtube-upload.yml -f tag=<tag> -f live=true   one batch, now (dry run without live=true)
+#   gh workflow run youtube-upload.yml                             dry run of the whole queue
+#   gh workflow run youtube-upload.yml -f live=true                drain the queue now
+# publish_at moves the whole batch (its earliest item goes public then, the spacing stays); it needs a tag.
+# result.json is kept on the draft release after every batch, so a re-run skips what is already up. The draft release
 # is deleted only when every item is uploaded. The video ids go to the job summary and to the artifact
-# youtube-upload-<tag> (result.json), which `motion-studio finish-upload` reads.
+# youtube-upload-<tag> (one batch: result.json) or youtube-upload-queue (<tag>/result.json per batch);
+# `motion-studio finish-upload` reads the first.
 # Items with a playlist block in manifest.json are added to that playlist (found by title, created when missing).
-# A file named PAUSE at the repository root stops the run before any upload.
-run-name: youtube upload ${{ inputs.live && 'live' || 'dry run' }} ${{ inputs.tag }}
+# A file named PAUSE at the repository root stops the run before any upload; the queue checks main again before
+# every batch.
+run-name: youtube upload ${{ (github.event_name == 'schedule' || inputs.live) && 'live' || 'dry run' }} ${{ inputs.tag || 'queue' }}
 
 on:
+  schedule:
+    # 08:30 UTC = 00:30 PST / 01:30 PDT: after YouTube's daily quota reset at midnight Pacific time, in both seasons.
+    # GitHub may start a scheduled run hours late (lab-to-prod#32); a late start still falls after the reset.
+    - cron: "30 8 * * *"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag of the draft release staged by motion-studio (letters, digits, . _ -)"
-        required: true
+        description: "Optional: one draft release staged by motion-studio (letters, digits, . _ -); empty = the whole queue"
+        required: false
       publish_at:
-        description: "Optional: move the batch so its earliest item goes public then (ISO 8601 with offset)"
+        description: "Optional, needs tag: move the batch so its earliest item goes public then (ISO 8601 with offset)"
         required: false
       live:
         description: "Really upload (otherwise a dry run)"
@@ -37,15 +51,18 @@ concurrency:
 jobs:
   upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     permissions:
-      contents: write  # read the draft release, keep result.json on it, delete it after a complete upload
+      contents: write  # list and read the draft releases, keep result.json on them, delete one after a complete upload
     env:
       TAG: ${{ inputs.tag }}
+      LIVE: ${{ github.event_name == 'schedule' || inputs.live }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # A scheduled run may start late: take the branch head, so a PAUSE file merged meanwhile counts.
+          ref: ${{ github.event_name == 'schedule' && github.event.repository.default_branch || '' }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
@@ -53,58 +70,127 @@ jobs:
           cache-dependency-path: tools/requirements.txt
       - run: pip install -r tools/requirements.txt
 
-      - name: Download the staged batch
+      - name: Pick the batches
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_AT: ${{ inputs.publish_at }}
         run: |
-          if ! printf '%s' "$TAG" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._-]*'; then
-            echo "::error::tag must be letters, digits, '.', '_' or '-'"
-            exit 1
+          if [ -n "$TAG" ]; then
+            if ! printf '%s' "$TAG" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._-]*'; then
+              echo "::error::tag must be letters, digits, '.', '_' or '-'"
+              exit 1
+            fi
+            printf '%s\n' "$TAG" > "$RUNNER_TEMP/tags.txt"
+          else
+            if [ -n "$PUBLISH_AT" ]; then
+              echo "::error::publish_at moves one batch; give its tag too"
+              exit 1
+            fi
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
+            python -m publish.youtube_queue --releases "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/tags.txt"
           fi
-          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
-          if [ "$draft" != "true" ]; then
-            echo "::error::release $TAG is not a draft; refusing (its assets would be public)"
-            exit 1
-          fi
-          mkdir -p "$RUNNER_TEMP/batch"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/batch"
-          ls -l "$RUNNER_TEMP/batch"
+          {
+            echo "## YouTube queue ($([ "$LIVE" = "true" ] && echo live || echo 'dry run'))"
+            echo
+            if [ -f PAUSE ]; then
+              echo "PAUSE file present: nothing is uploaded."
+            elif [ -s "$RUNNER_TEMP/tags.txt" ]; then
+              echo "Staged batches, oldest first: $(paste -sd ' ' "$RUNNER_TEMP/tags.txt")"
+            else
+              echo "No staged batch."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload to YouTube
-        id: upload
         env:
+          GH_TOKEN: ${{ github.token }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          LIVE: ${{ inputs.live }}
           PUBLISH_AT: ${{ inputs.publish_at }}
-        run: |
-          args=(--assets "$RUNNER_TEMP/batch" --tag "$TAG" --summary "$GITHUB_STEP_SUMMARY" --github-output "$GITHUB_OUTPUT")
-          if [ -n "$PUBLISH_AT" ]; then args+=(--publish-at "$PUBLISH_AT"); fi
-          if [ "$LIVE" = "true" ]; then args+=(--live); fi
-          python -m publish.youtube_release "${args[@]}"
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         shell: bash
+        run: |
+          # bash -e: every command whose failure is expected is guarded, so one bad batch does not stop the queue
+          set -u
+          mapfile -t tags < "$RUNNER_TEMP/tags.txt"
+          mkdir -p "$RUNNER_TEMP/results"
+          failed=0
+          left=()
+          for tag in "${tags[@]}"; do
+            [ -n "$tag" ] || continue
+            if [ "${#left[@]}" -gt 0 ]; then left+=("$tag"); continue; fi
+            # PAUSE merged on main after the checkout stops the queue before the next batch.
+            if gh api "repos/$GITHUB_REPOSITORY/contents/PAUSE?ref=$DEFAULT_BRANCH" --silent 2>/dev/null; then
+              echo "PAUSE file on $DEFAULT_BRANCH: stopping before $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+            echo "::group::$tag"
+            draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" || draft=""
+            if [ "$draft" != "true" ]; then
+              echo "::error::release $tag is not a draft; refusing (its assets would be public)"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+            batch="$RUNNER_TEMP/batch"
+            rm -rf "$batch" "$RUNNER_TEMP/out"
+            mkdir -p "$batch"
+            if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$batch"; then
+              echo "::error::cannot download release $tag"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+            ls -l "$batch"
+            args=(--assets "$batch" --tag "$tag" --summary "$GITHUB_STEP_SUMMARY" --github-output "$RUNNER_TEMP/out")
+            if [ -n "$PUBLISH_AT" ]; then args+=(--publish-at "$PUBLISH_AT"); fi
+            if [ "$LIVE" = "true" ]; then args+=(--live); fi
+            printf '%s\n' "$tag" > "$RUNNER_TEMP/current"  # the last step keeps result.json if the job is cut short
+            rc=0
+            env -u GH_TOKEN python -m publish.youtube_release "${args[@]}" || rc=$?
+            if [ "$LIVE" = "true" ] && [ -f "$batch/result.json" ]; then
+              mkdir -p "$RUNNER_TEMP/results/$tag"
+              cp "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
+              env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
+                gh release upload "$tag" "$batch/result.json" --clobber --repo "$GITHUB_REPOSITORY" || failed=1
+            fi
+            rm -f "$RUNNER_TEMP/current"
+            if [ "$LIVE" = "true" ] && grep -qx 'complete=true' "$RUNNER_TEMP/out" 2>/dev/null; then
+              env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
+                gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY" || failed=1
+            fi
+            if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then failed=1; fi  # 3: stopped at a daily limit, not a failure
+            if grep -qx 'limit=true' "$RUNNER_TEMP/out" 2>/dev/null; then left+=("$tag"); fi
+            rm -rf "$batch"
+            echo "::endgroup::"
+          done
+          if [ "${#left[@]}" -gt 0 ]; then
+            msg="Daily upload limit reached. ${#left[@]} batch(es) wait for the next run, oldest first: ${left[*]}"
+            echo "::notice::$msg"
+            printf '\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$failed"
 
-      - name: Keep result.json on the draft release
-        if: always() && inputs.live
+      - name: Keep result.json of a batch cut short
+        if: always() && env.LIVE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -f "$RUNNER_TEMP/batch/result.json" ]; then
-            gh release upload "$TAG" "$RUNNER_TEMP/batch/result.json" --clobber --repo "$GITHUB_REPOSITORY"
+          if [ -f "$RUNNER_TEMP/current" ] && [ -f "$RUNNER_TEMP/batch/result.json" ]; then
+            tag="$(cat "$RUNNER_TEMP/current")"
+            mkdir -p "$RUNNER_TEMP/results/$tag"
+            cp "$RUNNER_TEMP/batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
+            gh release upload "$tag" "$RUNNER_TEMP/batch/result.json" --clobber --repo "$GITHUB_REPOSITORY"
           fi
 
       - name: Save the video ids
-        if: always() && inputs.live
+        if: always() && env.LIVE == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: youtube-upload-${{ inputs.tag }}
-          path: ${{ runner.temp }}/batch/result.json
+          name: youtube-upload-${{ inputs.tag || 'queue' }}
+          # one batch: result.json at the artifact root, as motion-studio finish-upload reads it; queue: <tag>/result.json
+          path: ${{ inputs.tag && format('{0}/results/{1}/result.json', runner.temp, inputs.tag) || format('{0}/results/', runner.temp) }}
           if-no-files-found: ignore
           retention-days: 30
-
-      - name: Delete the draft release
-        if: success() && inputs.live && steps.upload.outputs.complete == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release delete "$TAG" --yes --repo "$GITHUB_REPOSITORY"

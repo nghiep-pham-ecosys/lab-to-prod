@@ -24,6 +24,14 @@ Playlists (docs checked 26 Nov 2026):
   nextPageToken goes back as pageToken for the next page.
 - playlistItems.list takes playlistId and an optional videoId, so one call answers "is this video in it?".
 - playlists.insert and playlistItems.insert accept the youtube.force-ssl scope that captions already need.
+
+Daily limits (docs checked 30 Nov 2026):
+  https://developers.google.com/youtube/v3/docs/errors
+- videos.insert answers 400 uploadLimitExceeded when the channel has uploaded as many videos as it may; this limit is
+  separate from the project's quota. Any call answers 403 quotaExceeded when the project's daily quota is used up.
+- "Daily quotas reset at midnight Pacific Time (PT)" (determine_quota_cost). The channel's upload limit window is not
+  stated (verify).
+- These two raise DailyLimit (a PublishError), so a caller can stop and wait for the next day instead of failing.
 """
 from __future__ import annotations
 
@@ -45,6 +53,35 @@ DAILY_UNITS = 10_000
 LIST_UNITS = 1             # playlists.list, playlistItems.list
 PLAYLIST_INSERT_UNITS = 50  # playlists.insert, playlistItems.insert
 MAX_PLAYLIST_PAGES = 40     # 50 playlists a page: 2,000 playlists before the search gives up
+LIMIT_REASONS = ("uploadLimitExceeded", "quotaExceeded")
+
+
+class DailyLimit(PublishError):
+    """YouTube refused the call because a daily limit is used up: the channel's uploads or the project's quota."""
+
+
+def limit_reason(resp) -> str | None:
+    """The daily-limit reason of a refused call (error.errors[].reason in Google's JSON body), else None."""
+    try:
+        body = resp.json()
+    except ValueError:
+        body = None
+    error = body.get("error") if isinstance(body, dict) else None
+    errors = error.get("errors") if isinstance(error, dict) else None
+    for err in errors if isinstance(errors, list) else []:
+        if isinstance(err, dict) and err.get("reason") in LIMIT_REASONS:
+            return err["reason"]
+    return None
+
+
+def yt_check(resp, what: str, ok=(200, 201)):
+    """``check`` for Data API calls: a refused call whose reason is a daily limit raises DailyLimit."""
+    if resp.status_code not in ok:
+        reason = limit_reason(resp)
+        if reason:
+            raise DailyLimit(f"{what} refused: HTTP {resp.status_code} {reason} (a daily limit; YouTube resets its "
+                             "quota at midnight Pacific time)")
+    return check(resp, what, ok)
 
 
 def access_token(ctx: Context) -> str:
@@ -77,12 +114,12 @@ def metadata(ctx: Context, post: Post) -> dict:
 def upload_video(ctx: Context, video: Path, body: dict, auth: dict) -> str:
     """Resumable upload of one mp4 with its snippet and status; returns the new video id (one videos.insert)."""
     size = video.stat().st_size
-    start = check(ctx.http.post(f"{UPLOAD}/videos?uploadType=resumable&part=snippet,status", headers={
+    start = yt_check(ctx.http.post(f"{UPLOAD}/videos?uploadType=resumable&part=snippet,status", headers={
         **auth, "Content-Type": "application/json; charset=UTF-8",
         "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/mp4"}, data=json.dumps(body)),
         "YouTube upload start", ok=(200,))
     with video.open("rb") as fh:
-        done = check(ctx.http.put(start.headers["Location"], headers={**auth, "Content-Length": str(size), "Content-Type": "video/mp4"},
+        done = yt_check(ctx.http.put(start.headers["Location"], headers={**auth, "Content-Length": str(size), "Content-Type": "video/mp4"},
                                   data=fh), "YouTube upload")
     return done.json()["id"]
 
@@ -90,7 +127,7 @@ def upload_video(ctx: Context, video: Path, body: dict, auth: dict) -> str:
 def insert_captions(ctx: Context, video_id: str, srt: Path, language: str, name: str, auth: dict) -> None:
     """Add an SRT as a caption track (one captions.insert, 400 units). Raises PublishError when refused."""
     meta = {"snippet": {"videoId": video_id, "language": language, "name": name}}
-    check(ctx.http.post(f"{UPLOAD}/captions?uploadType=multipart&part=snippet", headers=auth, files={
+    yt_check(ctx.http.post(f"{UPLOAD}/captions?uploadType=multipart&part=snippet", headers=auth, files={
         "snippet": (None, json.dumps(meta), "application/json; charset=UTF-8"),
         "file": (srt.name, srt.read_bytes(), "application/octet-stream")}), "YouTube captions")
 
@@ -104,7 +141,7 @@ def playlist_pages(ctx: Context, auth: dict, before_call=lambda: None):
         if token:
             params["pageToken"] = token
         before_call()
-        page = check(ctx.http.get(f"{API}/playlists", params=params, headers=auth), "YouTube playlists.list").json()
+        page = yt_check(ctx.http.get(f"{API}/playlists", params=params, headers=auth), "YouTube playlists.list").json()
         yield page.get("items") or []
         token = page.get("nextPageToken")
         if not token:
@@ -117,7 +154,7 @@ def create_playlist(ctx: Context, playlist: dict, language: str, auth: dict) -> 
     body = {"snippet": {"title": playlist["title"], "description": playlist.get("description", ""),
                         "defaultLanguage": language},
             "status": {"privacyStatus": playlist.get("privacy", "public")}}
-    resp = check(ctx.http.post(f"{API}/playlists", params={"part": "snippet,status"},
+    resp = yt_check(ctx.http.post(f"{API}/playlists", params={"part": "snippet,status"},
                                headers={**auth, "Content-Type": "application/json; charset=UTF-8"},
                                data=json.dumps(body)), "YouTube playlists.insert")
     return resp.json()["id"]
@@ -126,14 +163,14 @@ def create_playlist(ctx: Context, playlist: dict, language: str, auth: dict) -> 
 def playlist_has_video(ctx: Context, playlist_id: str, video_id: str, auth: dict) -> bool:
     """Is the video already in the playlist? (one playlistItems.list, 1 unit)"""
     params = {"part": "id", "playlistId": playlist_id, "videoId": video_id, "maxResults": 1}
-    page = check(ctx.http.get(f"{API}/playlistItems", params=params, headers=auth), "YouTube playlistItems.list").json()
+    page = yt_check(ctx.http.get(f"{API}/playlistItems", params=params, headers=auth), "YouTube playlistItems.list").json()
     return bool(page.get("items"))
 
 
 def add_to_playlist(ctx: Context, playlist_id: str, video_id: str, auth: dict) -> str:
     """Append the video to the playlist (one playlistItems.insert, 50 units); returns the playlist item id."""
     body = {"snippet": {"playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}}
-    resp = check(ctx.http.post(f"{API}/playlistItems", params={"part": "snippet"},
+    resp = yt_check(ctx.http.post(f"{API}/playlistItems", params={"part": "snippet"},
                                headers={**auth, "Content-Type": "application/json; charset=UTF-8"},
                                data=json.dumps(body)), "YouTube playlistItems.insert")
     return resp.json().get("id", "")

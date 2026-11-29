@@ -29,6 +29,7 @@ back to that branch. The full record of what is live: `published.json` on `publi
 | `publish` | merge to main, Mon-Sat 08:15 (early runs that wait, plus fallbacks at 08:15 and 09:00), pull requests (dry run only), manual | posts or schedules; keeps `published.json` on the `publish-state` branch |
 | `metrics` | daily 22:00, manual | writes `metrics/metrics.csv` to the `publish-state` branch; red when a token needs attention |
 | `automerge` | Sunday 22:00, manual; only when enabled | holds failing posts, merges the rest, starts `publish` and `blog` |
+| `youtube-upload` | daily 15:30 (08:30 UTC, after YouTube's midnight-Pacific reset), manual | uploads the staged motion-studio batches, oldest first; stops green at the daily upload limit, the rest waits for the next day (`publish/README.md`) |
 
 All times are Asia/Ho_Chi_Minh. GitHub starts scheduled runs hours late in this repository: every run measured on
 12-17 Nov 2026 started 4.5-8.5 h after its cron, and a backup cron 45 min later was just as late (lab-to-prod#32).
