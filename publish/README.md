@@ -7,7 +7,7 @@ success in `published.json` at the repository root. It is a dry run unless `--li
 | --- | --- | --- | --- | --- |
 | Facebook Page | api | merge | photo post, scheduled by Facebook for 08:30 on the post's day | `FB_PAGE_ID`, `FB_PAGE_TOKEN` |
 | YouTube | api | merge | Short uploaded as private with `publishAt`, then the SRT as captions | `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` |
-| YouTube (long videos) | api | by hand | staged batch from a draft release, uploaded as private with `publishAt`, then the SRTs as captions (see below) | the same three |
+| YouTube (long videos) | api | daily queue | staged batches from draft releases, uploaded as private with `publishAt`, then the SRTs as captions (see below) | the same three |
 | LinkedIn | api | daily | post with image, or a document post when the folder has `linkedin.pdf`; then the blog link as first comment (best effort) | `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_PERSON_URN` |
 | Telegram | api | daily | image with caption and blog link | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL` |
 | DEV | api | daily | Saturday article with `canonical_url` to the blog | `DEVTO_API_KEY` |
@@ -40,25 +40,45 @@ that the video passed its quality gate, builds the metadata (title, description 
 language, publish time, the "made with AI" label) and stages the mp4s, their SRTs and `manifest.json` as assets of a
 **draft** release here. Draft releases are visible only to people with push access, so nothing is public yet.
 
-The `youtube-upload` workflow (`.github/workflows/youtube-upload.yml`) is started by hand only, after the author
-approves the weekly batch:
+Staging is the author's approval of a batch. The `youtube-upload` workflow (`.github/workflows/youtube-upload.yml`)
+drains the queue every day at 08:30 UTC (00:30 or 01:30 Pacific, after YouTube's daily reset at midnight Pacific
+time; GitHub may start it hours late, lab-to-prod#32, which is still after the reset):
+
+1. `python -m publish.youtube_queue` picks the staged batches: draft releases tagged `yt-<job>-<lang>` that hold
+   `manifest.json` (stage-upload adds it last, so a draft still being staged waits), oldest first. A batch whose
+   upload has started is picked again and continues.
+2. For each batch, in that order: download, `python -m publish.youtube_release --live`, keep `result.json` on the
+   draft release, delete the release when the batch is complete.
+3. When YouTube answers `uploadLimitExceeded` (the channel's daily uploads) or `quotaExceeded` (the project's daily
+   units), the run makes no more calls. The job summary lists the batches that wait, the run ends **green**, and the
+   next day's run continues from `result.json`. A video whose captions or playlist step was stopped by the limit is
+   not uploaded again; the next run finishes only that step.
+4. A batch that fails (bad manifest, publish time in the past, release not a draft) turns the run red, but the
+   batches after it still go up. Fix it, or run it by hand with `publish_at`, or delete its draft.
+
+By hand:
 
 ```bash
-gh workflow run youtube-upload.yml -f tag=<tag>
+gh workflow run youtube-upload.yml
 ```
 
 ```bash
 gh workflow run youtube-upload.yml -f tag=<tag> -f live=true
 ```
 
-The first is a dry run: it downloads the batch, checks `manifest.json` and prints the plan without calling Google.
-The second runs `python -m publish.youtube_release`, which uploads every item as **private** with `publishAt`
-(YouTube makes it public then), adds the SRT as captions and logs the quota of every call. `-f publish_at=<ISO time>`
-moves the whole batch, keeping the spacing between the video and its Shorts. A publish time in the past is refused.
+The first is a dry run of the whole queue: it downloads every staged batch, checks `manifest.json` and prints the
+plan without calling Google (`-f live=true` drains the queue now). The second uploads one batch now; without
+`live=true` it is a dry run of that batch. `python -m publish.youtube_release` uploads every item as **private** with
+`publishAt` (YouTube makes it public then), adds the SRT as captions and logs the quota of every call.
+`-f publish_at=<ISO time>` (with `tag`) moves the whole batch, keeping the spacing between the video and its Shorts.
+A publish time in the past is refused: when a batch waited in the queue past its first publish time, move it by hand.
+Exit codes of `youtube_release`: 0 complete (or a clean dry run), 1 something failed, 3 stopped at a daily limit.
 
 - `result.json` (video ids, links, quota) is written after every upload and kept on the draft release, so a re-run
-  skips what is already up. It also goes to the job summary and to the artifact `youtube-upload-<tag>`, which
-  `motion-studio finish-upload` reads to write its upload record and free the disk.
+  skips what is already up; a job cut short by its timeout keeps it too. It also goes to the job summary and to an
+  artifact: `youtube-upload-<tag>` for a run by tag, which `motion-studio finish-upload` reads to write its upload
+  record and free the disk, or `youtube-upload-queue` with `<tag>/result.json` per batch for a queue run (pass that
+  file to `finish-upload --result`).
 - An item with a `playlist` block (`title`, optional `description`, optional `privacy`: `public` by default,
   `unlisted` or `private`) lands in that playlist. The playlist is found by exact title among the channel's own
   playlists (`playlists.list` with `mine=true`, every page), created when missing (`playlists.insert`), and the video
@@ -67,8 +87,10 @@ moves the whole batch, keeping the spacing between the video and its Shorts. A p
   the batch incomplete; the re-run retries only that step. Quota: 1 unit per list call, 50 per insert. The dry run
   prints the playlist plan and calls nothing.
 - The draft release is deleted only when every item is uploaded (and added to its playlist, when it has one).
-- The YouTube secrets are the same three as for Shorts; they reach only the upload step.
-- The `PAUSE` file stops the run before any call.
+- The YouTube secrets are the same three as for Shorts; they reach only the upload step, and `gh` runs there
+  without them (the Python upload runs without `GH_TOKEN`).
+- The `PAUSE` file stops the run before any call. A scheduled run checks out the head of `main`, and the queue asks
+  `main` for `PAUSE` again before every batch, so a pause merged during a long run stops it at the next batch.
 
 ## Comments
 

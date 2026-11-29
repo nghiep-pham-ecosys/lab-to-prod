@@ -29,12 +29,22 @@ class Resp:
         return self._body
 
 
+def limit_resp(status, reason):
+    message = "The user has exceeded the number of videos they may upload." if reason == "uploadLimitExceeded" \
+        else "The request cannot be completed because you have exceeded your quota."
+    return Resp(status, {"error": {"code": status, "message": message,
+                                   "errors": [{"message": message, "domain": "youtube", "reason": reason}]}})
+
+
 class FakeHTTP:
     """Answers like Google does; counts uploads so each video gets its own id."""
 
-    def __init__(self, fail_upload_of=None, fail_captions=False, playlists=None, page_size=50, fail_playlist_add=False):
+    def __init__(self, fail_upload_of=None, fail_captions=False, playlists=None, page_size=50, fail_playlist_add=False,
+                 uploads_left=None, captions_limit=False, playlist_limit=False):
         self.calls, self.uploads = [], 0
         self.fail_upload_of, self.fail_captions = fail_upload_of, fail_captions
+        # daily limits, answered the way Google does: error.errors[].reason
+        self.uploads_left, self.captions_limit, self.playlist_limit = uploads_left, captions_limit, playlist_limit
         # the channel's playlists: [{"id", "title", "videos": [...]}], served page_size at a time
         self.playlists = playlists if playlists is not None else []
         self.page_size, self.fail_playlist_add = page_size, fail_playlist_add
@@ -61,6 +71,8 @@ class FakeHTTP:
             if pl is None:
                 return Resp(404, {"error": "playlistNotFound"})
             return Resp(200, {"items": [{"id": "item"}] if params["videoId"] in pl["videos"] else []})
+        if self.playlist_limit:
+            return limit_resp(403, "quotaExceeded")
         if self.fail_playlist_add:
             return Resp(403, {"error": "quotaExceeded"})
         snippet = json.loads(kw["data"])["snippet"]
@@ -80,10 +92,16 @@ class FakeHTTP:
             body = json.loads(kw["data"])
             if self.fail_upload_of and body["snippet"]["title"] == self.fail_upload_of:
                 return Resp(403, {"error": "quotaExceeded"})
+            if self.uploads_left is not None:
+                if self.uploads_left <= 0:
+                    return limit_resp(400, "uploadLimitExceeded")
+                self.uploads_left -= 1
             return Resp(200, {}, {"Location": "https://upload.youtube.test/session"})
         if "upload.youtube.test" in url:
             self.uploads += 1
             return Resp(201, {"id": f"VID{self.uploads:08d}"})
+        if "/captions" in url and self.captions_limit:
+            return limit_resp(403, "quotaExceeded")
         if "/captions" in url:
             return Resp(500, {"error": "boom"}) if self.fail_captions else Resp(200, {"id": "cap1"})
         raise AssertionError(f"unexpected call {method} {url}")
@@ -444,3 +462,107 @@ def test_kept_playlist_id_that_was_deleted_is_searched_again(repo):
     assert second.playlists[0]["videos"] == ["VID00000001", "VID00000002"] and len(second.playlists) == 1
     assert json.loads((assets / "result.json").read_text())["playlists"] == {"Example playlist": "PL-new"}
     assert any("no longer exists" in line for line in ctx.log)
+
+
+# --- daily limits ----------------------------------------------------------------------------------------------------
+
+
+def three():
+    return [item("example.en"), item("example-1.en", kind="short", publish_at="2026-12-02T19:00:00+07:00"),
+            item("example-2.en", kind="short", publish_at="2026-12-03T19:00:00+07:00")]
+
+
+def test_upload_limit_stops_green_and_the_next_run_continues(repo):
+    assets = stage(repo, three())
+    first = FakeHTTP(uploads_left=1)
+    out, summary = repo / "gh-output", repo / "summary.md"
+    ctx = ctx_for(repo, http=first)
+    assert yr.run(ctx, assets, TAG, summary=summary, github_output=out) == yr.LIMIT_EXIT
+    assert out.read_text() == "complete=false\nlimit=true\n"
+    # one upload went through, the second was refused, the third was never tried
+    assert [b["snippet"]["title"] for b in first.bodies()] == ["Title of example.en", "Title of example-1.en"]
+    assert sum("upload.youtube.test" in u for u in first.urls()) == 1
+    result = json.loads((assets / "result.json").read_text())
+    assert result["complete"] is False and set(result["items"]) == {"example.en"}
+    assert result["quota"]["videos_insert"] == 1
+    assert any(line.startswith("  LIMIT example-1.en: not uploaded") for line in ctx.log)
+    assert not any("FAIL" in line for line in ctx.log)
+    text = summary.read_text()
+    assert "uploadLimitExceeded" in text and "2 item(s) wait for the next run: example-1.en, example-2.en" in text
+    # the next day
+    second = FakeHTTP()
+    out.unlink()
+    assert yr.run(ctx_for(repo, http=second), assets, TAG, github_output=out) == 0
+    assert [b["snippet"]["title"] for b in second.bodies()] == ["Title of example-1.en", "Title of example-2.en"]
+    assert out.read_text() == "complete=true\n"
+    result = json.loads((assets / "result.json").read_text())
+    assert result["complete"] is True and result["items"]["example.en"]["video_id"] == "VID00000001"
+
+
+def test_quota_limit_on_captions_keeps_them_pending_for_the_next_run(repo):
+    assets = stage(repo, three())
+    first = FakeHTTP(captions_limit=True)
+    out = repo / "gh-output"
+    ctx = ctx_for(repo, http=first)
+    assert yr.run(ctx, assets, TAG, github_output=out) == yr.LIMIT_EXIT
+    assert out.read_text() == "complete=false\nlimit=true\n"
+    assert len(first.bodies()) == 1  # no more uploads after the limit
+    result = json.loads((assets / "result.json").read_text())
+    entry = result["items"]["example.en"]
+    assert entry["captions"] is False and entry["captions_pending"] is True and result["complete"] is False
+    second = FakeHTTP()
+    out.unlink()
+    ctx = ctx_for(repo, http=second)
+    assert yr.run(ctx, assets, TAG, github_output=out) == 0
+    # captions for the first video, then the two remaining items in full; the first video is not uploaded again
+    assert [b["snippet"]["title"] for b in second.bodies()] == ["Title of example-1.en", "Title of example-2.en"]
+    assert sum("/captions" in u for u in second.urls()) == 3
+    entry = json.loads((assets / "result.json").read_text())["items"]["example.en"]
+    assert entry["captions"] is True and "captions_pending" not in entry
+    assert any("finishing captions" in line for line in ctx.log)
+    assert out.read_text() == "complete=true\n"
+
+
+def test_quota_limit_in_the_playlist_step_is_not_a_failure(repo):
+    assets = stage(repo, playlist_batch())
+    first = FakeHTTP(playlist_limit=True)
+    out = repo / "gh-output"
+    assert yr.run(ctx_for(repo, http=first), assets, TAG, github_output=out) == yr.LIMIT_EXIT
+    assert out.read_text() == "complete=false\nlimit=true\n"
+    assert len(first.bodies()) == 1
+    second = FakeHTTP(playlists=first.playlists)
+    second.uploads = 1  # a new id for the Short
+    out.unlink()
+    assert yr.run(ctx_for(repo, http=second), assets, TAG, github_output=out) == 0
+    assert out.read_text() == "complete=true\n"
+    ids = [e["video_id"] for e in json.loads((assets / "result.json").read_text())["items"].values()]
+    assert second.playlists[0]["videos"] == ids and len(ids) == 2
+    assert len(second.bodies()) == 1  # only the Short; the first video is not uploaded again
+
+
+def test_limit_with_another_failure_is_still_red(repo):
+    items = three()
+    items[0]["publish_at"] = "2026-11-25T19:00:00+07:00"  # in the past: refused
+    assets = stage(repo, items)
+    out = repo / "gh-output"
+    assert yr.run(ctx_for(repo, http=FakeHTTP(uploads_left=0)), assets, TAG, github_output=out) == 1
+    assert out.read_text() == "complete=false\nlimit=true\n"
+
+
+def test_dry_run_of_a_batch_cut_by_the_limit_shows_what_is_left(repo):
+    assets = stage(repo, three())
+    assert yr.run(ctx_for(repo, http=FakeHTTP(captions_limit=True)), assets, TAG) == yr.LIMIT_EXIT
+    ctx = ctx_for(repo, live=False)
+    assert yr.run(ctx, assets, TAG) == 0
+    assert ctx.http.calls == []
+    assert any("DRY RUN example.en: already uploaded as VID00000001; would finish captions" in line for line in ctx.log)
+    assert any("DRY RUN example-1.en" in line for line in ctx.log)
+
+
+def test_other_refusals_are_not_a_daily_limit():
+    from publish import youtube as yt
+    assert yt.limit_reason(limit_resp(400, "uploadLimitExceeded")) == "uploadLimitExceeded"
+    assert yt.limit_reason(limit_resp(403, "quotaExceeded")) == "quotaExceeded"
+    assert yt.limit_reason(limit_resp(403, "rateLimitExceeded")) is None
+    assert yt.limit_reason(Resp(403, {"error": "quotaExceeded"})) is None
+    assert yt.limit_reason(Resp(500, {})) is None
