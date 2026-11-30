@@ -345,6 +345,13 @@
       "scheduled_for": "2026-11-30T08:30:00+07:00",
       "url": "https://www.facebook.com/122105736873556480"
     },
+    "linkedin": {
+      "at": "2026-11-30T01:15:13+00:00",
+      "comment": false,
+      "id": "urn:li:ugcPost:7532975499057340417",
+      "media": "document",
+      "url": "https://www.linkedin.com/feed/update/urn:li:ugcPost:7532975499057340417/"
+    },
     "youtube": {
       "at": "2026-11-27T04:30:13+00:00",
       "captions": true,
