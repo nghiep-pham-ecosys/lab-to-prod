@@ -415,6 +415,12 @@
       "scheduled_for": "2026-12-02T08:30:00+07:00",
       "url": "https://www.facebook.com/122105736981556480"
     },
+    "linkedin": {
+      "at": "2026-12-02T01:39:40+00:00",
+      "comment": true,
+      "id": "urn:li:share:7533706426213535744",
+      "url": "https://www.linkedin.com/feed/update/urn:li:share:7533706426213535744/"
+    },
     "x": {
       "at": "2026-12-02T01:16:31+00:00",
       "id": "2127934766964162684",
