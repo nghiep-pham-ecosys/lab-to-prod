@@ -436,6 +436,15 @@
       "url": "https://www.youtube.com/shorts/jDGejcuYFQk"
     }
   },
+  "2026-12-02:reply": {
+    "x": {
+      "at": "2026-12-02T23:41:11+00:00",
+      "id": "2128273246227517889",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2128273246227517889",
+      "via": "chrome"
+    }
+  },
   "article:build-log-1-how-the-lab-to-prod-pipeline-runs": {
     "devto": {
       "at": "2026-11-21T01:15:18+00:00",
