@@ -248,3 +248,40 @@ entries:
       A worst-case cost for running every course script against the real API, summed module by
       module: about $0.072 with Haiku 5.5 and MAX_TOKENS=1024. It is an estimate from list prices,
       not a measured bill.
+  - id: psl-sizing-json
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/35
+    merged: 2026-11-25
+    what: >-
+      The solved flowsheet JSON carries a sizing block per unit (CSTR and PFR volume, flash drum
+      diameter, height and volume by Souders-Brown, exchanger area, shortcut column stages), checked
+      by a result schema; a vertical flash drum sizing unit comes with a hand-checked test.
+  - id: psl-mcp-server
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/36
+    merged: 2026-11-25
+    what: >-
+      An MCP server exposes every tool of the runner with its JSON schema, built on the official
+      MCP Python SDK as an optional extra; a client test builds the week-3 flowsheet through it.
+  - id: psl-evals-25
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/37
+    merged: 2026-11-25
+    what: >-
+      The evaluation set grows from 11 to 25 cases covering recycle, distillation, sizing and error
+      paths, and an eval case can now expect a structured error: 25/25 pass.
+  - id: psl-demo-docs
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/38
+    merged: 2026-11-25
+    what: >-
+      A local Gradio demo runs the week-3 flowsheet (no public share), and an mkdocs site with one
+      page per unit deploys to GitHub Pages through a pinned workflow.
+  - id: psl-runner-overflow
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/39
+    merged: 2026-12-04
+    what: >-
+      The runner returns a structured error instead of crashing or passing bad numbers: an integer
+      too large for a float is an input issue with its path, and a NaN or infinity anywhere in a
+      result becomes a model error rather than ok.
