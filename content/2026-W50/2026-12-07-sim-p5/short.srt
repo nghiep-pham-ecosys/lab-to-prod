@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:04,950
+A recycle loop will not converge, so you raise max_iter. Sometimes that cannot work.
+
+2
+00:00:05,000 --> 00:00:10,950
+Test loop: a mixer, a stirred tank reactor, and a splitter that purges a fraction p.
+
+3
+00:00:11,000 --> 00:00:15,950
+Each pass keeps 1 - p of the moles in the recycle. That is the loop gain.
+
+4
+00:00:16,000 --> 00:00:23,950
+Plain substitution needs 98 passes at p = 0.2 and 199 at p = 0.1. The default limit is 100.
+
+5
+00:00:24,000 --> 00:00:29,950
+Wegstein fits a secant per tear variable: 5 passes and 27 passes.
+
+6
+00:00:30,000 --> 00:00:35,950
+With no purge, the loop gains 10 mol/s every pass. There is nothing to converge to.
+
+7
+00:00:36,000 --> 00:00:40,950
+Compute the loop gain before raising max_iter.
+
+8
+00:00:41,000 --> 00:00:43,950
+Part 5 of my Simulation notes.

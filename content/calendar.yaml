@@ -155,7 +155,45 @@ weeks:
   - week: 2026-W50
     stage: trial
     experiment: "hook opens with a common mistake instead of a number (compare with W48)"
-    items: []
+    # Planned in the W49 review from merged work only. No Saturday article this week. The LinkedIn
+    # document post (10 Dec) is a weekday post, so it uses cloud-devops: build-log is a Saturday series.
+    items:
+      - date: 2026-12-07
+        series: simulation
+        part: 5
+        slug: sim-p5
+        topic: "Raising max_iter on a recycle loop: the purge sets the loop gain, and with no purge there is nothing to find"
+        work: psl-recycle-flowsheet
+        short:
+          publish_at: "2026-12-08T19:00:00+07:00"
+          topic: "A recycle loop that more passes cannot fix"
+      - date: 2026-12-08
+        series: ai-engineering
+        part: 5
+        slug: ai-eng-p5
+        topic: "A tool schema without units: the validator catches a negative volume, not litres per second"
+        work: [psl-tool-schemas, psl-tool-runner-evals]
+      - date: 2026-12-09
+        series: ai-engineering
+        part: 6
+        slug: ai-eng-p6
+        topic: "MCP tool errors: a bad call is a tool result with isError, only an unknown tool is a protocol error"
+        work: [psl-mcp-server, psl-evals-25]
+        short:
+          publish_at: "2026-12-10T19:00:00+07:00"
+          topic: "Two kinds of MCP tool errors"
+      - date: 2026-12-10
+        series: cloud-devops
+        part: 4
+        slug: cloud-p4
+        topic: "A PDF on LinkedIn is not an image post: upload the document, then a post that carries it"
+        work: l2p-linkedin-document
+      - date: 2026-12-11
+        series: ai-engineering
+        part: 7
+        slug: ai-eng-p7
+        topic: "An agent cost cap checked after the call: check before it, with max_tokens as the ceiling"
+        work: [cfe-agents-workflows, cfe-course-cost-estimate]
 
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with

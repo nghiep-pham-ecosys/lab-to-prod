@@ -1,0 +1,14 @@
+{
+  "title": "More passes will not fix this recycle loop",
+  "kicker": "Simulation · Part 5",
+  "scenes": [
+    {"type": "title", "text": "More passes\nmay not help", "say": "A recycle loop will not converge, so you raise max_iter. Sometimes that cannot work.", "seconds": 5},
+    {"type": "text", "text": "Mixer, reactor,\npurge split", "note": "purge fraction p, A to B", "say": "Test loop: a mixer, a stirred tank reactor, and a splitter that purges a fraction p.", "seconds": 6},
+    {"type": "text", "text": "Loop gain:\n1 - p", "note": "moles kept per pass", "say": "Each pass keeps 1 - p of the moles in the recycle. That is the loop gain.", "seconds": 5},
+    {"type": "code", "code": ["purge  direct  wegstein", "  0.5      34         5", "  0.2      98         5", "> 0.1     199        27"], "say": "Plain substitution needs 98 passes at p = 0.2 and 199 at p = 0.1. The default limit is 100.", "seconds": 8},
+    {"type": "text", "text": "Wegstein:\n5 and 27 passes", "note": "a secant per tear variable", "say": "Wegstein fits a secant per tear variable: 5 passes and 27 passes.", "seconds": 6},
+    {"type": "text", "text": "No purge:\nno steady state", "note": "+10 mol/s every pass", "say": "With no purge, the loop gains 10 mol/s every pass. There is nothing to converge to.", "seconds": 6},
+    {"type": "text", "text": "Check the gain\nbefore max_iter", "note": "near 1: accelerate. 1: check the balance", "say": "Compute the loop gain before raising max_iter.", "seconds": 5},
+    {"type": "outro", "say": "Part 5 of my Simulation notes.", "seconds": 3}
+  ]
+}

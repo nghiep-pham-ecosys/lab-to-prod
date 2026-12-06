@@ -1,0 +1,4 @@
+output ceiling of one call: 1024 x $0.50/MTok = $0.000512
+check after : 5 calls, spent $0.005224 of a $0.004 cap (over)
+check before: 4 calls, spent $0.003924 of a $0.004 cap (under)
+course worst case: $0.072; module 08 (agents) is $0.041, 57%
