@@ -1,0 +1,3 @@
+right units (m3, m3/s)   accepted: X = 0.8333
+negative volume          rejected: $.volume: must be > 0, got -2.0
+flow typed in L/s        accepted: X = 0.0050

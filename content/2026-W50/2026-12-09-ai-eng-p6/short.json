@@ -1,0 +1,14 @@
+{
+  "title": "Two kinds of MCP tool errors",
+  "kicker": "AI Engineering · Part 6",
+  "scenes": [
+    {"type": "title", "text": "Not every tool error\nis an exception", "say": "A mistake: raising an exception for every bad call in a low-level MCP handler.", "seconds": 5},
+    {"type": "text", "text": "Protocol error", "note": "unknown tool: JSON-RPC -32602", "say": "MCP has two error paths. An unknown tool is a protocol error, code -32602.", "seconds": 6},
+    {"type": "text", "text": "Tool result,\nisError: true", "note": "bad input, failed computation", "say": "Bad input or a failed computation is a normal tool result, marked isError.", "seconds": 6},
+    {"type": "text", "text": "The model can read it\nand fix the call", "note": "MCP spec: clients SHOULD pass it on", "say": "The model can read that result and correct its call.", "seconds": 5},
+    {"type": "code", "code": ["unknown_tool -> -32602", "invalid_input -> isError", "model_error -> isError", "convergence_error -> isError"], "say": "My server maps the runner's four error types like this.", "seconds": 7},
+    {"type": "text", "text": "5 of 25 eval cases\nexpect an error", "note": "25/25 pass", "say": "5 of my 25 evaluation cases now expect an error, not a number.", "seconds": 6},
+    {"type": "text", "text": "Return fixable errors\nas tool results", "note": "and test them like answers", "say": "Return fixable failures as tool results, and test them like answers.", "seconds": 5},
+    {"type": "outro", "say": "Part 6 of my AI Engineering notes.", "seconds": 3}
+  ]
+}
