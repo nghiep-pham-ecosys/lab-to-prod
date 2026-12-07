@@ -1,0 +1,243 @@
+{
+  "week": "2026-W50",
+  "judged_at": "2026-12-07T02:34:59+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2026-12-07-sim-p5": {
+      "sha256": "d8c06deeafd304c489e939887f8248294aa5575c3e02efad0e542605476c281b",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Work: process-sim-lab PR #11 (merged 2026-11-17, 69451f6). I read the PR body, the diff file list, flowsheet.py and tests/test_flowsheet.py at 69451f6. The linear loop (linear_spec), TearSpec tol 1e-10 / max_iter 100 / q_min -5, test_max_iter_guard_raises (p 0.1, direct, 100) and test_loop_without_purge_has_no_steady_state are all there. I ran recycle_loop.py and its output matches .expected. I reproduced every pass count with the library itself at 69451f6: Wegstein 5/5/27/60, direct 34/98/199/393. I also confirmed the bound claim: the same library with q_min -10 or -20 converges p 0.1 in 5 passes instead of 27. Short and SRT match the script, and validate.py gives 0 errors. Imprecise: 'each pass multiplies the moles in the recycle by 1 - p' (LinkedIn, Telegram, Short). Each pass gives recycle = (1 - p)(feed + recycle), so it is the change (error) in the recycle that shrinks by 1 - p, not the moles. 'Shrinks its error by that gain on every pass' is also only true asymptotically, since the A component decays at (1-p)/2. Fix: 'each pass keeps 1 - p of what enters the splitter, so the error shrinks by 1 - p per pass'. Source: the only link is a 2007 Wolfram Library Mathematica notebook. It is not a paper or report, supports no number in the post and does not mention recycle. The library's own docstring cites the primary source, Wegstein, Communications of the ACM 1(6), 1958. Use that, or a flowsheeting textbook, to get 5.",
+      "format": {
+        "linkedin": {
+          "words": 269,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 102,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            257
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "short": {
+          "seconds": 44.0,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "recycle_loop.py"
+          ],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    },
+    "2026-12-08-ai-eng-p5": {
+      "sha256": "0fa52ec52e1e8bbb786dc272d756db93645ed5cd92f7aa42ece34386b2951873",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 4,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work: process-sim-lab PR #20 (886a0f7) and PR #22 (f3bf178), both merged 2026-11-18. I read both PR bodies and diffs. There are 9 schemas, and the descriptions carry units, for example 'volumetric flow Q, m3/s, > 0 (constant density)'. The validator puts field paths in its errors, the runner returns typed errors, and there are 10 eval cases with no LLM call. I ran unit_slip.py and it matches .expected. I also checked the claim against the real library at f3bf178. Eval case 01 with volumetric_flow = 4.0 is accepted (ok True, conversion 0.004975). A negative volume returns '$.volume: must be > 0, got -2.0'. evaluate prints 10/10. 0.8333 / 0.004975 = 167, so 'more than 100 times' is right. The JSON Schema 2020-12 link covers exclusiveMinimum. Small points: 'That text is all the model ever sees of the unit' was true at PR #20, but the later MCP server instructions (PR #36) also say all quantities are SI. Voice: the Facebook version tells the unit slip as something that happened ('The checker caught a negative volume at once ... It did not catch a flow written in litres per second') and never says 'toy example', unlike LinkedIn and the card. Add 'In a toy example' to the Facebook text to get 5.",
+      "format": {
+        "linkedin": {
+          "words": 263,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 95,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            269
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "unit_slip.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-09-ai-eng-p6": {
+      "sha256": "1b832c3fa41a930f18a0e481340370b000d7513cf4ac00b4397db8b1c010f090",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 4,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Re-judge after 7801f78. Work: process-sim-lab PR #36 (97a11d6) and PR #37 (1715754). At 97a11d6 mcp_server.py uses the lowlevel Server, raises MCPError(-32602, data known_tools) for an unknown tool and returns CallToolResult(is_error) for every other runner failure. 1715754 has 25 eval cases and tests/test_mcp_server.py. error_split.py matches .expected. I fetched the MCP spec 2025-11-25 Tools page: two mechanisms, the -32602 'Unknown tool' example, 'Clients SHOULD provide tool execution errors' and 'Clients MAY provide protocol errors ... less likely to result in successful recovery'. So 'the model may never see it' is correct. I read the Python SDK at the release tags. In v2.3.0, an exception raised in on_call_tool becomes a JSON-RPC error: jsonrpc_dispatcher maps MCPError to its own error data and ValidationError to -32602, and anything else gets ErrorData(code=0), or INTERNAL_ERROR on the modern HTTP entry. In v1.30.0 the lowlevel call_tool handler catches Exception and returns _make_error_result (isError=True). The hook, X, Facebook, Telegram and Short scene 1 are now correct. Sources 4: the SDK 1.x/2.x claim is the hook of the post, but no source backs it. The spec link says nothing about SDKs. Add the python-sdk source (src/mcp/shared/jsonrpc_dispatcher.py at v2.3.0, src/mcp/server/lowlevel/server.py at v1.30.0) or its docs to sources to get 5. Voice 4: 'SDK 1.x returned an isError result instead.' sits at the start of the limits paragraph, where it reads as a non sequitur. The past tense also suggests 1.x is retired, but v1.30.0 is current on that line. Move it next to the hook ('SDK 1.x catches the exception and returns an isError result') to get 5.",
+      "format": {
+        "linkedin": {
+          "words": 268,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 113,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            269
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "short": {
+          "seconds": 44.0,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "error_split.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-10-cloud-p4": {
+      "sha256": "dbde3b92e5e2a674e7eb47cc04f8c1ce2337fdac8a8f7f1da98387e315f3f816",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Work: lab-to-prod PR #48 (42b357e, merged 2026-11-18). The PR body lists 3 new tests with a fake HTTP client and a 'Not verified' section naming person-authored document posts, the LinkedIn-Version value and the first comment on a rest/posts post. publish/linkedin.py at 42b357e shows the v2 registerUpload/ugcPosts image flow, the rest/documents initializeUpload -> PUT -> rest/posts document flow, both headers, DOCUMENT_MAX_BYTES = 100 MB, and the comment refusal recorded as comment: false. The LinkedIn Documents API page confirms the 100 MB / 300 pages limit, both headers, a person-URN owner, and content.media.id. Live claims: published.json on origin/publish-state (765193a) shows 2026-11-30 and 2026-12-01 as media document with comment false, and the image posts 11-23 to 11-27 and 12-02 with comment true. Everything checks out. Sources: the hook number '0 of 2 first comments' and the live result come from the publish-state record, not from the merged change the work: entry points to. It is an observation in a public repo artifact, not claimed new work. Still, a reader cannot check it from the PR. Citing the record, or adding a ledger entry for it, would get 5. One idea: the three-call walkthrough and the headers paragraph take about a third of the LinkedIn text and pull away from the core idea (list what is unverified, then check it live). Cut them to one line.",
+      "format": {
+        "linkedin": {
+          "words": 269,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 113,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            280
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    },
+    "2026-12-11-ai-eng-p7": {
+      "sha256": "05aa2dccd74f81e117c17a6d99c6353ca29bc9b873ffeaaf794e43716c20156a",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Re-judge after 7801f78. Work: claude-for-everyone-vi e3825e3 (module 08) and bafc376 (cost note), both 2026-11-18. In e3825e3, chay_agent checks 'so.usd + tran_mot_loi_goi > tran_usd' before the call, with the comment that input is not known yet, so it is a lower bound. bafc376 gives the Haiku 5.5 / MAX_TOKENS=1024 worst-case estimate from list prices, not measured. cost_cap.py matches .expected. I fetched the Claude pricing page. Haiku 5.5 is $0.10 / $0.50 per MTok 'for prompts up to 100,000 tokens' and $0.50 / $2.50 over that. Prompt length counts all input tokens, including cache reads and writes. LinkedIn, Telegram, the card lesson line, image_alt and the cost_cap.py docstring now state the condition correctly. X states no price. The re-rendered image fits. The toy prompts (3k to 10.5k tokens) are under the threshold, so the $0.000512 ceiling holds. Small point: 'It is a lower bound.' still does not say what it bounds. 'A lower bound on the worst-case cost of the next call' would be clearer. The next sentence makes it understandable, so I did not deduct. One idea 4: the whole-course $0.072 estimate (two paragraphs) is still a second topic. Cut it to one line, or drop it, to get 5.",
+      "format": {
+        "linkedin": {
+          "words": 269,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 100,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            241
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "cost_cap.py"
+          ],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    }
+  }
+}

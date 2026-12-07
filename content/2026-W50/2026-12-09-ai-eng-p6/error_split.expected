@@ -1,0 +1,5 @@
+21 unknown tool                       unknown_tool       -> protocol error -32602
+22 missing field, negative volume     invalid_input      -> tool result, isError true
+23 exchanger temperature cross        model_error        -> tool result, isError true
+24 reflux given twice                 model_error        -> tool result, isError true
+25 loop not converged in 100 passes   convergence_error  -> tool result, isError true
