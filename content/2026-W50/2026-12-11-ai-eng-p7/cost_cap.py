@@ -2,7 +2,7 @@
 
 Toy example, written fresh for this note. No API is called: the token counts are made up.
 Prices: Claude Haiku 5.5, $0.10 per million input tokens and $0.50 per million output tokens
-(prompts up to 100,000 tokens), from the Claude pricing page. max_tokens = 1024, as in the
+(prompts up to 100,000 tokens; above that, $0.50 and $2.50), from the Claude pricing page. max_tokens = 1024, as in the
 course's cost estimate (claude-for-everyone-vi commit bafc376).
 
 The "before" rule is the one in the course's module 08 agent loop (commit e3825e3): before each

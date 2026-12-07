@@ -1,31 +1,31 @@
 1
-00:00:00,000 --> 00:00:04,950
-A mistake: raising an exception for every bad call in a low-level MCP handler.
+00:00:00,000 --> 00:00:05,950
+A mistake in the Python SDK 2.x low-level server: raising an exception for every bad call.
 
 2
-00:00:05,000 --> 00:00:10,950
+00:00:06,000 --> 00:00:11,950
 MCP has two error paths. An unknown tool is a protocol error, code -32602.
 
 3
-00:00:11,000 --> 00:00:16,950
+00:00:12,000 --> 00:00:17,950
 Bad input or a failed computation is a normal tool result, marked isError.
 
 4
-00:00:17,000 --> 00:00:21,950
+00:00:18,000 --> 00:00:22,950
 The model can read that result and correct its call.
 
 5
-00:00:22,000 --> 00:00:28,950
+00:00:23,000 --> 00:00:29,950
 My server maps the runner's four error types like this.
 
 6
-00:00:29,000 --> 00:00:34,950
+00:00:30,000 --> 00:00:35,950
 5 of my 25 evaluation cases now expect an error, not a number.
 
 7
-00:00:35,000 --> 00:00:39,950
+00:00:36,000 --> 00:00:40,950
 Return fixable failures as tool results, and test them like answers.
 
 8
-00:00:40,000 --> 00:00:42,950
+00:00:41,000 --> 00:00:43,950
 Part 6 of my AI Engineering notes.

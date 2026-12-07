@@ -2,7 +2,7 @@
   "title": "Two kinds of MCP tool errors",
   "kicker": "AI Engineering · Part 6",
   "scenes": [
-    {"type": "title", "text": "Not every tool error\nis an exception", "say": "A mistake: raising an exception for every bad call in a low-level MCP handler.", "seconds": 5},
+    {"type": "title", "text": "Not every tool error\nis an exception", "say": "A mistake in the Python SDK 2.x low-level server: raising an exception for every bad call.", "seconds": 6},
     {"type": "text", "text": "Protocol error", "note": "unknown tool: JSON-RPC -32602", "say": "MCP has two error paths. An unknown tool is a protocol error, code -32602.", "seconds": 6},
     {"type": "text", "text": "Tool result,\nisError: true", "note": "bad input, failed computation", "say": "Bad input or a failed computation is a normal tool result, marked isError.", "seconds": 6},
     {"type": "text", "text": "The model can read it\nand fix the call", "note": "MCP spec: clients SHOULD pass it on", "say": "The model can read that result and correct its call.", "seconds": 5},

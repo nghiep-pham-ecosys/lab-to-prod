@@ -37,9 +37,9 @@ Alt text: A table card: how an MCP server reports failed tool calls. An unknown 
 First reply: https://nghiep-pham-ecosys.github.io/lab-to-prod/notes/2026-12-09-ai-eng-p6/
 
 ```text
-Raising an exception for every bad call in a low-level MCP tool handler.
+Raising an exception for every bad call in a Python SDK 2.x low-level MCP tool handler: the client gets a protocol error.
 
-The spec has two paths: protocol errors (unknown tool, -32602) and tool results with isError (bad input, logic failures) that the model can fix.
+Fixable failures (bad input, logic errors) belong in isError results the model can read.
 
 5 of my 25 eval cases now expect an error, not a number.
 ```
@@ -61,7 +61,7 @@ The PR had listed that comment as unverified. Read the first live run against th
 ## Fri 11 Dec, 08:30
 
 Image: `2026-12-11-ai-eng-p7/image.png`  
-Alt text: A table card, toy example with made-up token counts and a $0.004 cap: checked after each call, the agent ran 5 calls and spent $0.005224, over the cap; checked before each call with a max_tokens output ceiling of $0.000512, it ran 4 calls and spent $0.003924.  
+Alt text: A table card, toy example with made-up token counts and a $0.004 cap: checked after each call, the agent ran 5 calls and spent $0.005224, over the cap; checked before each call with a max_tokens output ceiling of $0.000512, it ran 4 calls and spent $0.003924. The $0.50 per million output token price is for prompts up to 100,000 tokens.  
 First reply: https://nghiep-pham-ecosys.github.io/lab-to-prod/notes/2026-12-11-ai-eng-p7/
 
 ```text

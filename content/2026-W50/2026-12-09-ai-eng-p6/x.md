@@ -3,8 +3,8 @@
      First reply after it is live: https://nghiep-pham-ecosys.github.io/lab-to-prod/notes/2026-12-09-ai-eng-p6/
 -->
 
-Raising an exception for every bad call in a low-level MCP tool handler.
+Raising an exception for every bad call in a Python SDK 2.x low-level MCP tool handler: the client gets a protocol error.
 
-The spec has two paths: protocol errors (unknown tool, -32602) and tool results with isError (bad input, logic failures) that the model can fix.
+Fixable failures (bad input, logic errors) belong in isError results the model can read.
 
 5 of my 25 eval cases now expect an error, not a number.

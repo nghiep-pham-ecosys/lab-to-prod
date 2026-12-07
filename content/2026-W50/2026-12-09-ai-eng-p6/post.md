@@ -24,11 +24,11 @@ card:
 
 ## linkedin
 
-Raising an exception for every bad call in a low-level MCP tool handler. The model then gets a protocol error, and the MCP specification says those are less likely to end in a fix.
+Raising an exception for every bad call in a low-level MCP tool handler. In the Python SDK 2.x, the client gets a JSON-RPC protocol error, and the model may never see it.
 
 Last month I put an MCP server around the tool runner of process-sim-lab, my process simulation library. It lists every tool with its JSON schema and hands each call to the runner.
 
-The specification has two error paths. A protocol error is a JSON-RPC error, for problems like an unknown tool. A tool execution error is a normal result with isError set, for invalid input and business logic failures. Clients should pass those to the model so it can correct the call.
+The specification has two error paths. A protocol error is a JSON-RPC error, for problems like an unknown tool. A tool execution error is a normal result with isError set, for invalid input and business logic failures. Clients should pass those to the model to correct the call.
 
 So my server splits them:
 
@@ -38,11 +38,11 @@ heat exchanger temperature cross, or a recycle loop that did not converge: resul
 
 Then the evaluation set grew from 11 to 25 cases. 5 of the new ones expect a structured error instead of a number: one unknown tool, one invalid input, two model errors, one convergence error. 25/25 pass.
 
-The limits: the 25 cases call the runner directly. Only the client tests go through the MCP server. Not tested here: whether a model actually recovers from these errors.
+SDK 1.x returned an isError result instead. The limits: the 25 cases call the runner directly. Only the client tests go through the server. Not tested here: whether a model recovers from these errors.
 
 The lesson: decide which failures a model can fix, return them as tool results, and test them like answers.
 
-When a tool call fails in your agents, does the model see the error, and does it recover?
+When a tool call fails in your agents, does the model see the error and recover?
 
 Part 6 of my AI Engineering notes.
 
@@ -50,9 +50,9 @@ Part 6 of my AI Engineering notes.
 
 ## x
 
-Raising an exception for every bad call in a low-level MCP tool handler.
+Raising an exception for every bad call in a Python SDK 2.x low-level MCP tool handler: the client gets a protocol error.
 
-The spec has two paths: protocol errors (unknown tool, -32602) and tool results with isError (bad input, logic failures) that the model can fix.
+Fixable failures (bad input, logic errors) belong in isError results the model can read.
 
 5 of my 25 eval cases now expect an error, not a number.
 
@@ -60,9 +60,9 @@ The spec has two paths: protocol errors (unknown tool, -32602) and tool results 
 
 An AI model can call tools, like a calculator. Sometimes it calls them wrong.
 
-The standard I build on, MCP, has two ways to report that. If the model asks for a tool that does not exist, it gets a protocol error. If it fills in a tool wrongly, it gets a normal reply marked as an error, with the reason, so it can try again.
+The standard I build on, MCP, has two ways to report that. If the model asks for a tool that does not exist, its app gets a protocol error the model may never see. If it fills in a tool wrongly, it gets a reply marked as an error, with the reason, so it can try again.
 
-I built my server that way, and 5 of my 25 test cases now check that a wrong call gets the right error type from my tool runner.
+I built my server that way, and 5 of my 25 test cases check that a wrong call gets the right error type from my tool runner.
 
 The lesson: an error the model can read is part of the answer. Test it.
 
@@ -70,7 +70,7 @@ Part 6 of my AI Engineering notes.
 
 ## telegram
 
-Raising an exception for every bad call in a low-level MCP tool handler sends the model a protocol error.
+In the Python SDK 2.x low-level server, raising an exception for every bad call in a tool handler sends the client a JSON-RPC protocol error. The model may never see it.
 
 The MCP specification has two error paths: protocol errors (JSON-RPC, for example an unknown tool, -32602) and tool execution errors, returned as a result with isError true, for invalid input and business logic failures. Clients should pass the second kind to the model so it can correct the call.
 
