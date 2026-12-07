@@ -1,6 +1,6 @@
 {
   "week": "2026-W50",
-  "judged_at": "2026-12-06T08:27:56+00:00",
+  "judged_at": "2026-12-07T02:34:59+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -104,40 +104,38 @@
       }
     },
     "2026-12-09-ai-eng-p6": {
-      "sha256": "28e59e57291d55fb80e753de756b5f9e3c190ab42e9a056a0877ebc0fe1a9659",
+      "sha256": "1b832c3fa41a930f18a0e481340370b000d7513cf4ac00b4397db8b1c010f090",
       "scores": {
-        "technical_accuracy": 4,
-        "sources": 5,
+        "technical_accuracy": 5,
+        "sources": 4,
         "one_clear_idea": 5,
-        "voice": 5,
+        "voice": 4,
         "no_banned_info": 5
       },
-      "mean": 4.8,
-      "notes": "Work: process-sim-lab PR #36 (97a11d6) and PR #37 (1715754), both merged 2026-11-25. In mcp_server.py at 97a11d6, an unknown tool raises MCPError(-32602, data known_tools) and every other runner failure returns CallToolResult(is_error=...). Case count: 11 files at 97a11d6 and 25 at 1715754. expected_error in cases 21-25 is unknown_tool, invalid_input, model_error x2 and convergence_error. evaluate prints 25/25 at 1715754. The MCP client tests (test_in_process, test_stdio_subprocess) check is_error and code -32602. error_split.py matches .expected. I fetched the MCP spec 2025-11-25 Tools page: the two error mechanisms, the -32602 'Unknown tool' example, 'Clients SHOULD provide tool execution errors to language models' and 'less likely to result in successful recovery' are all there, quoted correctly. Imprecise hook: 'Raising an exception ... in a low-level MCP tool handler. The model then gets a protocol error.' I read the Python SDK source. In SDK 2.x (v2.3.0, the one the repo pins), a raised exception does become a JSON-RPC error. In the widely used SDK 1.x (v1.30.0), the low-level call_tool decorator catches Exception and returns an isError result. Also, the client gets the protocol error; the model may never see it, because the spec says clients MAY pass it on. Fix: name the SDK version ('in the Python SDK 2.x low-level server') and say 'the client gets a protocol error'.",
+      "mean": 4.6,
+      "notes": "Re-judge after 7801f78. Work: process-sim-lab PR #36 (97a11d6) and PR #37 (1715754). At 97a11d6 mcp_server.py uses the lowlevel Server, raises MCPError(-32602, data known_tools) for an unknown tool and returns CallToolResult(is_error) for every other runner failure. 1715754 has 25 eval cases and tests/test_mcp_server.py. error_split.py matches .expected. I fetched the MCP spec 2025-11-25 Tools page: two mechanisms, the -32602 'Unknown tool' example, 'Clients SHOULD provide tool execution errors' and 'Clients MAY provide protocol errors ... less likely to result in successful recovery'. So 'the model may never see it' is correct. I read the Python SDK at the release tags. In v2.3.0, an exception raised in on_call_tool becomes a JSON-RPC error: jsonrpc_dispatcher maps MCPError to its own error data and ValidationError to -32602, and anything else gets ErrorData(code=0), or INTERNAL_ERROR on the modern HTTP entry. In v1.30.0 the lowlevel call_tool handler catches Exception and returns _make_error_result (isError=True). The hook, X, Facebook, Telegram and Short scene 1 are now correct. Sources 4: the SDK 1.x/2.x claim is the hook of the post, but no source backs it. The spec link says nothing about SDKs. Add the python-sdk source (src/mcp/shared/jsonrpc_dispatcher.py at v2.3.0, src/mcp/server/lowlevel/server.py at v1.30.0) or its docs to sources to get 5. Voice 4: 'SDK 1.x returned an isError result instead.' sits at the start of the limits paragraph, where it reads as a non sequitur. The past tense also suggests 1.x is retired, but v1.30.0 is current on that line. Move it next to the hook ('SDK 1.x catches the exception and returns an isError result') to get 5.",
       "format": {
         "linkedin": {
-          "words": 267,
+          "words": 268,
           "hook_lines": 1,
           "long_paragraphs": 0,
           "ends_with_question": true,
           "warnings": []
         },
         "facebook": {
-          "words": 109,
+          "words": 113,
           "warnings": []
         },
         "x": {
           "posts": 1,
           "chars": [
-            276
+            269
           ],
-          "hook_has_number": false,
-          "warnings": [
-            "x: hook has no number"
-          ]
+          "hook_has_number": true,
+          "warnings": []
         },
         "short": {
-          "seconds": 43.0,
+          "seconds": 44.0,
           "warnings": []
         },
         "sources": {
@@ -148,9 +146,7 @@
           ],
           "warnings": []
         },
-        "warnings": [
-          "x: hook has no number"
-        ]
+        "warnings": []
       }
     },
     "2026-12-10-cloud-p4": {
@@ -198,19 +194,19 @@
       }
     },
     "2026-12-11-ai-eng-p7": {
-      "sha256": "b0d8f8bca52d9556d8827500ad0bfbf75acd040972b783fe7148a8b538be135e",
+      "sha256": "05aa2dccd74f81e117c17a6d99c6353ca29bc9b873ffeaaf794e43716c20156a",
       "scores": {
-        "technical_accuracy": 4,
+        "technical_accuracy": 5,
         "sources": 5,
         "one_clear_idea": 4,
         "voice": 5,
         "no_banned_info": 5
       },
-      "mean": 4.6,
-      "notes": "Work: claude-for-everyone-vi commits e3825e3 (module 08, #22) and bafc376 (cost note, #24), both on main, dated 2026-11-18. I read them in the local clone. In 07_vong_lap_agent.py, chay_agent checks 'so.usd + tran_mot_loi_goi > tran_usd' before the call, with the comment 'input not known yet, so this is a lower bound'. It has three stop conditions. scripts/chay_that.py at bafc376 gives the module sums, $0.072 in total, module 08 $0.041, an estimate from list prices, not measured. cost_cap.py matches .expected, and I checked the toy arithmetic by hand. The Claude pricing page lists Haiku 5.5 at $0.10 / $0.50 per MTok, but only 'for prompts up to 100,000 tokens'; above that it is $0.50 / $2.50. The post gives $0.50 with no condition. In a post about agent loops whose input grows every turn, that matters: past 100k prompt tokens the output ceiling is 5x higher. Add 'for prompts up to 100k tokens'. 'It is a lower bound, not a guarantee' does not say what it bounds. Say 'a lower bound on the worst-case cost of the next call'. One idea: the whole-course $0.072 estimate is a second topic. Cutting it, or keeping it to one line, would sharpen the post.",
+      "mean": 4.8,
+      "notes": "Re-judge after 7801f78. Work: claude-for-everyone-vi e3825e3 (module 08) and bafc376 (cost note), both 2026-11-18. In e3825e3, chay_agent checks 'so.usd + tran_mot_loi_goi > tran_usd' before the call, with the comment that input is not known yet, so it is a lower bound. bafc376 gives the Haiku 5.5 / MAX_TOKENS=1024 worst-case estimate from list prices, not measured. cost_cap.py matches .expected. I fetched the Claude pricing page. Haiku 5.5 is $0.10 / $0.50 per MTok 'for prompts up to 100,000 tokens' and $0.50 / $2.50 over that. Prompt length counts all input tokens, including cache reads and writes. LinkedIn, Telegram, the card lesson line, image_alt and the cost_cap.py docstring now state the condition correctly. X states no price. The re-rendered image fits. The toy prompts (3k to 10.5k tokens) are under the threshold, so the $0.000512 ceiling holds. Small point: 'It is a lower bound.' still does not say what it bounds. 'A lower bound on the worst-case cost of the next call' would be clearer. The next sentence makes it understandable, so I did not deduct. One idea 4: the whole-course $0.072 estimate (two paragraphs) is still a second topic. Cut it to one line, or drop it, to get 5.",
       "format": {
         "linkedin": {
-          "words": 267,
+          "words": 269,
           "hook_lines": 1,
           "long_paragraphs": 0,
           "ends_with_question": true,
