@@ -453,6 +453,12 @@
       "scheduled_for": null,
       "url": "https://www.facebook.com/1500953236426289_122112956097556480"
     },
+    "linkedin": {
+      "at": "2026-12-07T02:39:24+00:00",
+      "comment": true,
+      "id": "urn:li:share:7535533398635978752",
+      "url": "https://www.linkedin.com/feed/update/urn:li:share:7535533398635978752/"
+    },
     "youtube": {
       "at": "2026-12-07T02:37:57+00:00",
       "captions": true,
