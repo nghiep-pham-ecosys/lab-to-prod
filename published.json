@@ -565,6 +565,20 @@
       "comment": true,
       "id": "urn:li:share:7536609799531294721",
       "url": "https://www.linkedin.com/feed/update/urn:li:share:7536609799531294721/"
+    },
+    "x": {
+      "at": "2026-12-10T02:03:24+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2130845592318562632",
+      "via": "manual"
+    }
+  },
+  "2026-12-10:reply": {
+    "x": {
+      "at": "2026-12-10T02:03:25+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2130845756164866123",
+      "via": "manual"
     }
   },
   "2026-12-11": {
