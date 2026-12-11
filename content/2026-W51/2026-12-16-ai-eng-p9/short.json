@@ -1,0 +1,59 @@
+{
+  "title": "A mock that hides an agent loop bug",
+  "kicker": "AI Engineering · Part 9",
+  "scenes": [
+    {
+      "type": "title",
+      "text": "Your mock agent\nnever loops twice",
+      "say": "A common mistake: a test mock that asks for every tool in its first turn.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "Turn 1: all tools\nTurn 2: answer",
+      "note": "every loop ends in 2 turns",
+      "say": "Then it answers. So every agent loop ends after one round of tools.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "One round of tools,\nthen \"final\" answer",
+      "note": "toy loop: stop_reason never read",
+      "say": "Toy example. This loop runs one round, then takes the next reply as final.",
+      "seconds": 7
+    },
+    {
+      "type": "text",
+      "text": "Old mock:\nend_turn",
+      "note": "the bug passes",
+      "say": "With the old mock, that reply is end_turn. The bug passes.",
+      "seconds": 5
+    },
+    {
+      "type": "text",
+      "text": "One pending tool\nper turn",
+      "note": "multi_step=True: 3 turns for 2 tools",
+      "say": "My course mock now has a mode that asks for one tool at a time.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "New mock:\ntool_use",
+      "note": "the bug shows",
+      "say": "Now the second reply is tool_use, and the bug shows.",
+      "seconds": 5
+    },
+    {
+      "type": "text",
+      "text": "Make the mock\nneed two rounds",
+      "note": "a turn cap is only a safety stop",
+      "say": "Give your mock a task that needs two rounds, and treat only stop_reason as done.",
+      "seconds": 6
+    },
+    {
+      "type": "outro",
+      "say": "Part 9 of my AI Engineering notes.",
+      "seconds": 3
+    }
+  ]
+}

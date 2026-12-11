@@ -1,0 +1,4 @@
+multi_step=False  loop: 2 turns, tool rounds [['air_quality', 'local_time']], ends with end_turn
+multi_step=False  buggy loop returns a reply with stop_reason=end_turn
+multi_step=True   loop: 3 turns, tool rounds [['air_quality'], ['local_time']], ends with end_turn
+multi_step=True   buggy loop returns a reply with stop_reason=tool_use

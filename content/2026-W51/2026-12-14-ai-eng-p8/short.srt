@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:05,950
+A common mistake: a tool says ok because nothing raised an exception.
+
+2
+00:00:06,000 --> 00:00:11,950
+Toy example. Three inputs to a stirred-tank tool. Each one passes the schema.
+
+3
+00:00:12,000 --> 00:00:17,950
+V over Q overflows to infinity. Zero times infinity is NaN.
+
+4
+00:00:18,000 --> 00:00:22,950
+Nothing crashed, so my old tool runner answered ok: true.
+
+5
+00:00:23,000 --> 00:00:28,950
+JSON does not permit NaN or Infinity, but Python writes them by default.
+
+6
+00:00:29,000 --> 00:00:34,950
+Now the runner walks the result and returns an error with the path of the first NaN or infinity.
+
+7
+00:00:35,000 --> 00:00:39,950
+Before you return ok: true, check that every number is finite.
+
+8
+00:00:40,000 --> 00:00:42,950
+Part 8 of my AI Engineering notes.

@@ -1,0 +1,61 @@
+{
+  "title": "ok: true with NaN inside",
+  "kicker": "AI Engineering · Part 8",
+  "scenes": [
+    {
+      "type": "title",
+      "text": "No exception.\nStill wrong.",
+      "say": "A common mistake: a tool says ok because nothing raised an exception.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "k = 0\nV = 1e308\nQ = 1e-300",
+      "note": "each passes the schema",
+      "say": "Toy example. Three inputs to a stirred-tank tool. Each one passes the schema.",
+      "seconds": 6
+    },
+    {
+      "type": "code",
+      "code": [
+        "tau = volume / flow",
+        "> da = k * tau"
+      ],
+      "say": "V over Q overflows to infinity. Zero times infinity is NaN.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "ok: true",
+      "note": "the old runner's answer",
+      "say": "Nothing crashed, so my old tool runner answered ok: true.",
+      "seconds": 5
+    },
+    {
+      "type": "text",
+      "text": "NaN is not JSON",
+      "note": "RFC 8259; json.dumps writes it anyway",
+      "say": "JSON does not permit NaN or Infinity, but Python writes them by default.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "model_error\nwith a path",
+      "note": "first NaN or infinity in the result",
+      "say": "Now the runner walks the result and returns an error with the path of the first NaN or infinity.",
+      "seconds": 6
+    },
+    {
+      "type": "text",
+      "text": "Check every number\nis finite",
+      "note": "before you return ok: true",
+      "say": "Before you return ok: true, check that every number is finite.",
+      "seconds": 5
+    },
+    {
+      "type": "outro",
+      "say": "Part 8 of my AI Engineering notes.",
+      "seconds": 3
+    }
+  ]
+}

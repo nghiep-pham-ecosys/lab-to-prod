@@ -1,0 +1,5 @@
+folder='units'  typo=True  guard=True  modules checked=8  FAILED (failures=1)
+    AssertionError: False is not true : cstr.py: no 'Source:' line in the module docstring
+folder='unit'   typo=False guard=False modules checked=2  OK
+folder='unit'   typo=False guard=True  modules checked=2  FAILED (failures=1)
+    AssertionError: 2 not greater than or equal to 7

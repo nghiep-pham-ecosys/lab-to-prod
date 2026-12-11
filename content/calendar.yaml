@@ -194,6 +194,49 @@ weeks:
         slug: ai-eng-p7
         topic: "An agent cost cap checked after the call: check before it, with max_tokens as the ceiling"
         work: [cfe-agents-workflows, cfe-course-cost-estimate]
+  - week: 2026-W51
+    stage: trial
+    experiment: "hook opens with a common mistake (second week, no W50 report yet to compare)"
+    # Proposed on 11 Dec from merged work no earlier post used. No Saturday article this week.
+    # No simulation post (that pillar is over target); the ledger has no merged public work for
+    # ml-foundations or climate-materials yet. ai-eng-p8 carries the correction to part 5 (10 tools, not 9).
+    items:
+      - date: 2026-12-14
+        series: ai-engineering
+        part: 8
+        slug: ai-eng-p8
+        topic: "A tool call that raises nothing can still return NaN: check the result is finite before ok: true"
+        work: psl-runner-overflow
+        short:
+          publish_at: "2026-12-15T19:00:00+07:00"
+          topic: "ok: true with NaN inside"
+      - date: 2026-12-15
+        series: cloud-devops
+        part: 5
+        slug: cloud-p5
+        topic: "pages: write on the whole docs workflow: give the deploy permissions to the deploy job only"
+        work: psl-demo-docs
+      - date: 2026-12-16
+        series: ai-engineering
+        part: 9
+        slug: ai-eng-p9
+        topic: "A mock that calls every tool in turn one never tests the second round of an agent loop"
+        work: cfe-multistep-mock
+        short:
+          publish_at: "2026-12-17T19:00:00+07:00"
+          topic: "A mock that hides an agent loop bug"
+      - date: 2026-12-17
+        series: cloud-devops
+        part: 6
+        slug: cloud-p6
+        topic: "A convention test over a glob stays green when the glob finds nothing: count, then watch it fail"
+        work: psl-source-convention-test
+      - date: 2026-12-18
+        series: ai-engineering
+        part: 10
+        slug: ai-eng-p10
+        topic: "Planning posts from topics: a check that fails any post with no merged work behind it"
+        work: [l2p-work-ledger, l2p-work-link-checks]
 
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with
