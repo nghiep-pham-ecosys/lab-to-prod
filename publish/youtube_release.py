@@ -20,8 +20,11 @@ The youtube-upload workflow downloads the assets with GITHUB_TOKEN into one fold
 - An item with ``playlist`` lands in that playlist: found by exact title among the channel's own playlists
   (playlists.list, mine=true, every page), created when missing (playlists.insert), then the video is added
   (playlistItems.insert) unless playlistItems.list says it is already there. The playlist id is kept in
-  result.json, so a re-run neither creates a second playlist nor adds the video twice. A failed playlist step
-  leaves the batch incomplete; the re-run retries only that step. Items without ``playlist`` skip all of this.
+  result.json, so a re-run neither creates a second playlist nor adds the video twice. When playlistItems.insert
+  answers HTTP 409 (seen on the first insert into a playlist made seconds before), one playlistItems.list asks
+  whether the video is there anyway; if it is not, the run waits a few seconds and inserts once more. A failed
+  playlist step leaves the batch incomplete; the re-run retries only that step. Items without ``playlist`` skip all
+  of this.
 - Quota is logged per call (see youtube.py) and totalled in result.json.
 - The PAUSE file at the repository root stops the run before any call.
 
@@ -52,6 +55,7 @@ import datetime as dt
 import json
 import re
 import sys
+import time
 from pathlib import Path, PurePosixPath
 
 from .common import ROOT, Context, PublishError, default_env, load_config, paused
@@ -72,6 +76,7 @@ LANG_NAMES = {"en": "English", "vi": "Tiếng Việt"}
 MAX_PLAYLIST_TITLE = 150         # characters (verify: not stated on the playlists resource page, 26 Nov 2026)
 MAX_PLAYLIST_DESCRIPTION = 5000  # bytes (verify, as above)
 PLAYLIST_PRIVACY = ("public", "unlisted", "private")
+CONFLICT_RETRY_SECONDS = 5  # wait before the one retry of a playlistItems.insert that answered HTTP 409
 QUOTA_KEYS = ("videos_insert", "captions_insert", "playlists_list", "playlists_insert", "playlist_items_list",
               "playlist_items_insert", "units")
 
@@ -325,8 +330,34 @@ def find_or_create_playlist(ctx: Context, it: dict, result: dict, auth: dict) ->
     return new_id, True
 
 
-def put_in_playlist(ctx: Context, it: dict, entry: dict, result: dict, auth: dict, save_result) -> None:
-    """Make sure the uploaded video of ``it`` is in its playlist; record it in ``entry``. Raises on a refused call."""
+def insert_into_playlist(ctx: Context, result: dict, playlist_id: str, video_id: str, title: str, auth: dict,
+                         wait=time.sleep) -> None:
+    """playlistItems.insert, with one recovery from HTTP 409 "already exists". YouTube has answered 409 to the first
+    insert into a playlist created seconds earlier; a re-run (list, then insert) then succeeds. So on 409: list the
+    playlist for the video (done if it is there), else wait ``CONFLICT_RETRY_SECONDS`` and insert once more. Any
+    other refusal, or a second one, raises as before."""
+    spend(ctx, result, "playlist_items_insert", "playlistItems.insert", PLAYLIST_INSERT_UNITS)
+    try:
+        add_to_playlist(ctx, playlist_id, video_id, auth)
+    except PublishError as exc:  # a DailyLimit is 400 or 403, so it raises here unchanged
+        if "HTTP 409" not in str(exc):
+            raise
+        ctx.say(f"       playlistItems.insert answered HTTP 409; checking whether {video_id} is in {title!r}")
+        spend(ctx, result, "playlist_items_list", "playlistItems.list", LIST_UNITS)
+        if playlist_has_video(ctx, playlist_id, video_id, auth):
+            ctx.say(f"       {video_id} is in playlist {title!r} after the 409")
+            return
+        ctx.say(f"       {video_id} is not in {title!r}; waiting {CONFLICT_RETRY_SECONDS} s, then inserting once more")
+        wait(CONFLICT_RETRY_SECONDS)
+        spend(ctx, result, "playlist_items_insert", "playlistItems.insert", PLAYLIST_INSERT_UNITS)
+        add_to_playlist(ctx, playlist_id, video_id, auth)
+    ctx.say(f"       {video_id} added to playlist {title!r}")
+
+
+def put_in_playlist(ctx: Context, it: dict, entry: dict, result: dict, auth: dict, save_result,
+                    wait=time.sleep) -> None:
+    """Make sure the uploaded video of ``it`` is in its playlist; record it in ``entry``. Raises on a refused call.
+    ``wait`` sleeps before the retry of an insert that answered HTTP 409 (tests pass a stub)."""
     title = it["playlist"]["title"]
     playlist_id, created = find_or_create_playlist(ctx, it, result, auth)
     result["playlists"][title] = playlist_id
@@ -352,9 +383,7 @@ def put_in_playlist(ctx: Context, it: dict, entry: dict, result: dict, auth: dic
     if there:
         ctx.say(f"       {video_id} is already in playlist {title!r}")
     else:
-        spend(ctx, result, "playlist_items_insert", "playlistItems.insert", PLAYLIST_INSERT_UNITS)
-        add_to_playlist(ctx, playlist_id, video_id, auth)
-        ctx.say(f"       {video_id} added to playlist {title!r}")
+        insert_into_playlist(ctx, result, playlist_id, video_id, title, auth, wait)
     entry["playlist"] = {"id": playlist_id, "title": title, "added": True}
     save_result()
 
@@ -366,9 +395,10 @@ def playlist_plan(it: dict) -> str:
 
 
 def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, result_path: Path | None = None,
-        summary: Path | None = None, github_output: Path | None = None) -> int:
+        summary: Path | None = None, github_output: Path | None = None, wait=time.sleep) -> int:
     """Upload the batch (live) or print its plan (dry run). Returns the exit code: 0 only if nothing failed and,
-    when live, every item is uploaded; LIMIT_EXIT when a daily limit stopped an otherwise clean run."""
+    when live, every item is uploaded; LIMIT_EXIT when a daily limit stopped an otherwise clean run.
+    ``wait`` is the sleep before a playlist insert is retried after HTTP 409 (tests pass a stub)."""
     result_path = result_path or assets / "result.json"
 
     def finish(code: int, complete: bool = False, limited: bool = False) -> int:
@@ -424,7 +454,7 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
     def playlist_step(it: dict, entry: dict) -> None:
         nonlocal failures
         try:
-            put_in_playlist(ctx, it, entry, result, get_auth(), lambda: save(result_path, result))
+            put_in_playlist(ctx, it, entry, result, get_auth(), lambda: save(result_path, result), wait)
         except DailyLimit as exc:
             save(result_path, result)
             stop(it["key"], f"the video is up as {entry['video_id']}, its playlist step waits", exc)

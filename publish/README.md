@@ -83,7 +83,9 @@ Exit codes of `youtube_release`: 0 complete (or a clean dry run), 1 something fa
   `unlisted` or `private`) lands in that playlist. The playlist is found by exact title among the channel's own
   playlists (`playlists.list` with `mine=true`, every page), created when missing (`playlists.insert`), and the video
   is added (`playlistItems.insert`) unless `playlistItems.list` shows it is already there. The playlist id is kept in
-  `result.json`, so a re-run neither creates a second playlist nor adds a video twice. A failed playlist step leaves
+  `result.json`, so a re-run neither creates a second playlist nor adds a video twice. When `playlistItems.insert`
+  answers HTTP 409 (seen on the first insert into a playlist created seconds before), one `playlistItems.list` checks
+  whether the video is there anyway; if not, the run waits 5 s and inserts once more. A failed playlist step leaves
   the batch incomplete; the re-run retries only that step. Quota: 1 unit per list call, 50 per insert. The dry run
   prints the playlist plan and calls nothing.
 - The draft release is deleted only when every item is uploaded (and added to its playlist, when it has one).
