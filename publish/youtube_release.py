@@ -37,6 +37,8 @@ manifest.json (written by ``motion-studio stage-upload``)::
                 "playlist": {"title": "...", "description": "...", "privacy": "public"}}]}
 
 ``playlist`` is optional; ``description`` defaults to "" and ``privacy`` (public, unlisted or private) to public.
+``synthetic_media`` must be ``true`` on every item: it sets YouTube's altered or synthetic content flag, which is how
+these videos disclose their AI voices and images. The description needs no "made with AI" text (decided 2026-12-11).
 
 result.json (read by ``motion-studio finish-upload``)::
 
@@ -71,7 +73,6 @@ KINDS = ("video", "short")
 MAX_TITLE = 100            # characters (videos resource, snippet.title)
 MAX_DESCRIPTION = 5000     # bytes (snippet.description)
 MAX_TAGS = 500             # characters, counting quotes around tags with spaces and the commas between tags
-AI_LABEL = "made with ai"  # lab-to-prod rule: videos made with AI tools say so on YouTube
 LANG_NAMES = {"en": "English", "vi": "Tiếng Việt"}
 MAX_PLAYLIST_TITLE = 150         # characters (verify: not stated on the playlists resource page, 26 Nov 2026)
 MAX_PLAYLIST_DESCRIPTION = 5000  # bytes (verify, as above)
@@ -135,8 +136,6 @@ def _check_item(i: int, item: object, assets: Path, keys: set[str]) -> list[str]
     desc = item.get("description")
     if not isinstance(desc, str) or len(desc.encode("utf-8")) > MAX_DESCRIPTION or re.search(r"[<>]", desc):
         problems.append(f"{where}: description must be text of at most {MAX_DESCRIPTION} bytes without < or >")
-    elif AI_LABEL not in desc.lower():
-        problems.append(f"{where}: description must say \"made with AI\"")
     tags = item.get("tags", [])
     if (not isinstance(tags, list) or not all(isinstance(t, str) and t.strip() and not re.search(r"[<>,]", t) for t in tags)
             or tags_length(tags) > MAX_TAGS):
@@ -147,8 +146,9 @@ def _check_item(i: int, item: object, assets: Path, keys: set[str]) -> list[str]
         parse_time(item.get("publish_at"), f"{where} publish_at")
     except ManifestError as exc:
         problems.append(str(exc))
-    if not isinstance(item.get("synthetic_media", True), bool):
-        problems.append(f"{where}: synthetic_media must be true or false")
+    if item.get("synthetic_media") is not True:
+        problems.append(f"{where}: synthetic_media must be true (got {json.dumps(item.get('synthetic_media'))}); "
+                        "videos made with AI tools are disclosed through YouTube's altered or synthetic content setting")
     if "playlist" in item:
         problems += _check_playlist(item["playlist"], where)
     return problems
