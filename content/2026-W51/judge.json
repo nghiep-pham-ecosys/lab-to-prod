@@ -1,0 +1,247 @@
+{
+  "week": "2026-W51",
+  "judged_at": "2026-12-10T23:59:24+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2026-12-14-ai-eng-p8": {
+      "sha256": "c47c35afc19e438ec0e8210190138afbba2463909f1de030f471883179f29818",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.4,
+      "notes": "Work: psl-runner-oven = process-sim-lab PR #39 (gh pr view/diff; merged 2026-12-03T23:50Z, which is 2026-12-04 in Asia/Ho_Chi_Minh, merge 1bc957d). The post's idea is in the diff: _non_finite_path in runner.py returns a model_error, schemas.py catches OverflowError, and both tests are there. Issue #23 confirms that a review found the case, which matches the Facebook text. I ran the real library at the parent of 1bc957d and at 1bc957d with the test inputs (k=0, V=1e308, Q=1e-300). Before: ok True, with space_time Infinity, damkohler NaN, conversion NaN, and no schema error. After: model_error 'not finite at $.outlet.flows.A'. For the 400-digit volume: OverflowError before, invalid_input at $.volume after. nan_result.py runs and matches nan_result.expected exactly. I checked the RFC 8259 and json.dumps allow_nan claims; both are correct. The part-5 correction is also correct: TOOL_SCHEMAS had 10 tools from PR #33 (25 Nov), so it had 10 on 8 Dec; PR #20 had 9. Validate: 0 errors. Format check warns only that the X hook has no number (it opens with the mistake, which the rules allow). Nits: 'an integer too long for a float' should say 'too large'. The Short says 'path of the first NaN', but the check finds the first NaN or infinity. The 10-tools number is not in PR #39 and not reproduced in the folder, though I could verify it in the public repo. The part-5 correction and the OverflowError fix make a second and third thread in the post. To raise the scores: fix the two wordings, and move the correction to a note on the part-5 post (or a first comment).",
+      "format": {
+        "linkedin": {
+          "words": 225,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 105,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            271
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "short": {
+          "seconds": 43.0,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "nan_result.py"
+          ],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    },
+    "2026-12-15-cloud-p5": {
+      "sha256": "55dbd511a69b069a6a77bc87dcc9fc08604fab2c71c213a397882544f0c31dbd",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 5.0,
+      "notes": "Work: psl-demo-docs = process-sim-lab PR #38 (gh pr view; .github/workflows/pages.yml read at 30f2b12, merged 2026-11-25). Every claim about the workflow shows in the file: workflow-level permissions contents: read; build does checkout (persist-credentials false), setup-python, pip install -e '.[docs]', then mkdocs build --strict; upload-pages-artifact is skipped on pull requests; deploy needs build, has if: not pull_request and ref == main, and alone has pages: write and id-token: write; all five uses: lines pin a 40-character SHA. The Actions run history shows the PR run (build only) and the push-to-main run, both successful. I fetched both sources. The Pages doc says 'The job must have a minimum of pages: write and id-token: write permissions.' The Secure use reference says to pin to a commit SHA, set GITHUB_TOKEN to read by default and raise permissions per job. 'Last month' is correct (25 Nov vs 15 Dec). The limits are stated honestly: the build is still trusted and the actions are not audited. I could not cross-check that each pinned SHA matches its tag comment (gh api to the actions/* repos returned 404 from this token), but the post does not claim that. The Facebook line 'every time I change the docs' is plain-language: it means on main and only for the filtered paths. Acceptable. Nothing to fix.",
+      "format": {
+        "linkedin": {
+          "words": 233,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 103,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            258
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "sources": {
+          "states_numbers": false,
+          "sources": 2,
+          "scripts": [],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    },
+    "2026-12-16-ai-eng-p9": {
+      "sha256": "3b44d37549b5225d7df66b7e533ddb4b456fd7ed2395a5c92dbee53e37a7f8c4",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 5.0,
+      "notes": "Work: cfe-multistep-mock = claude-for-everyone-vi commit 81d3b15 (gh api plus git show in the local clone; 2026-11-18 16:33 +0700; public, MIT/CC BY community course in the ledger's public repo list, so not client or graded work). The diff adds MockAnthropic(multi_step=True): each turn it calls one tool that has no result yet, in tools order, and answers when all have results. The default path is unchanged. The tests show both counts claimed: test_multi_step_calls_one_tool_per_turn ([['tra_aqi'],['tra_gio']], 3 turns) and test_multi_step_off_by_default ([['tra_aqi','tra_gio']], 2 turns). mock_turns.py runs and matches mock_turns.expected: the buggy loop gets end_turn with the default mock and tool_use with multi_step. The toy loop, card and Short are labelled 'toy example'. The lesson about turn caps is correctly hedged. sources is empty, but every number (2 turns, 3 turns) is reproduced by the script and appears in the course tests. The commit's lock and enum-hint changes are left out, which keeps one idea. Nothing found wrong. Format check warns only that the X hook has no number.",
+      "format": {
+        "linkedin": {
+          "words": 255,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 104,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            233
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "short": {
+          "seconds": 44.0,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 0,
+          "scripts": [
+            "mock_turns.py"
+          ],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    },
+    "2026-12-17-cloud-p6": {
+      "sha256": "0fa49430d15e864c334d2e0a5e092f46c6ef592adec5eb62896c34b67e335973",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work: psl-source-convention-test = process-sim-lab PR #18 (merged 2026-11-18, f32d295). I read the PR body and tests/test_conventions.py, then ran the real test from a git archive of f32d295. As merged: 3 tests OK. With 'Source:' changed to 'Sorce:' in units/cstr.py: FAILED (failures=1), message 'cstr.py: no 'Source:' line in the module docstring'. With the glob pointed at a missing folder: only test_modules_found fails, 'AssertionError: 2 not greater than or equal to 7'. test_modules_found is the first test, with a floor of 7. The PR text shows the Sorce: experiment and the revert. The wrong-folder case is correctly written as what the test does, not as something done in the PR. empty_glob.py output matches .expected. I found nothing wrong. One idea is slightly split: the hook is the empty glob, and 'watch it fail once' is a second lesson. The closing line merges them, which is acceptable. Testing in the Cloud & DevOps series is a loose fit.",
+      "format": {
+        "linkedin": {
+          "words": 243,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 99,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            242
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 0,
+          "scripts": [
+            "empty_glob.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-18-ai-eng-p10": {
+      "sha256": "317a8fdee4a3ee0a9092a5c5e739fe89d80e678cde57fa06eb51fdb4e081fb08",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work: l2p-work-ledger = lab-to-prod PR #41 (d492a8f) and l2p-work-link-checks = PR #43 (e539d35), both merged 2026-11-17 (gh pr view, git show). I checked the numbers against the diff. The calendar diff removes 66 '- date:' items and the new parked: list has 66 entries; the parent calendar has exactly 66 items dated 2026-11-23 or later. work.yaml at d492a8f has 11 ids. validate.py at d492a8f has every listed error: no work: ref from W48, id not in ledger, merged after the date (strict '>', so same-day passes, which matches 'on or before'), and work: differs from the calendar. The PR #43 skills diff adds the 'Done work' outcome and the judge opening each merged change. .claude/commands/draft-week.md exists. ledger_check.py runs and matches ledger_check.expected; its messages match check_work_refs, without the item prefix. Below 5 on sources only because 66 and 11 rest on the merged diff alone: no script in the folder reproduces them, and the PR text says 'all of them', not 66. To raise it, add a small script that counts the parked items and ledger ids at d492a8f, or quote the count in the fact-check. No private repo names: the private ledger entries are not mentioned. Format check warns only that the X hook has no number.",
+      "format": {
+        "linkedin": {
+          "words": 268,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 108,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            264
+          ],
+          "hook_has_number": false,
+          "warnings": [
+            "x: hook has no number"
+          ]
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 0,
+          "scripts": [
+            "ledger_check.py"
+          ],
+          "warnings": []
+        },
+        "warnings": [
+          "x: hook has no number"
+        ]
+      }
+    }
+  }
+}

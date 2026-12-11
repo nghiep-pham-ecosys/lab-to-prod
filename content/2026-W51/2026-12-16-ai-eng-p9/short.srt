@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:05,950
+A common mistake: a test mock that asks for every tool in its first turn.
+
+2
+00:00:06,000 --> 00:00:11,950
+Then it answers. So every agent loop ends after one round of tools.
+
+3
+00:00:12,000 --> 00:00:18,950
+Toy example. This loop runs one round, then takes the next reply as final.
+
+4
+00:00:19,000 --> 00:00:23,950
+With the old mock, that reply is end_turn. The bug passes.
+
+5
+00:00:24,000 --> 00:00:29,950
+My course mock now has a mode that asks for one tool at a time.
+
+6
+00:00:30,000 --> 00:00:34,950
+Now the second reply is tool_use, and the bug shows.
+
+7
+00:00:35,000 --> 00:00:40,950
+Give your mock a task that needs two rounds, and treat only stop_reason as done.
+
+8
+00:00:41,000 --> 00:00:43,950
+Part 9 of my AI Engineering notes.

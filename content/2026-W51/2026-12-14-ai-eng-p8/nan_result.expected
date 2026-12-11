@@ -1,0 +1,5 @@
+result: {'space_time': inf, 'damkohler': nan, 'conversion': nan}
+json.dumps: {"ok": true, "result": {"space_time": Infinity, "damkohler": NaN, "conversion": NaN}}
+allow_nan=False: Out of range float values are not JSON compliant: inf
+first non-finite value at: $.space_time
+math.isfinite(10**400): int too large to convert to float
