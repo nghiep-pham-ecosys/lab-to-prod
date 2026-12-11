@@ -71,6 +71,7 @@ read its summary for Facebook lines.
 - **A channel is red.** The run summary has the platform's error. Fix it and re-run: channels
   that already succeeded are skipped.
 - **A post is wrong.** Do not delete it. Add a correction as a comment on the platform and a note
-  in the post folder. Set `AUTOMERGE_ENABLED` to `false` for two weeks.
+  in the post folder. Whether to set `AUTOMERGE_ENABLED` to `false` for a while is the owner's call each time
+  (2026-12-11: automerge kept on).
 - **Stop everything now.** Create the `PAUSE` file. A post that Facebook or YouTube has already
   scheduled must also be cancelled on the platform itself (Meta Business Suite, YouTube Studio).
