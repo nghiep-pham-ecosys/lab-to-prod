@@ -30,6 +30,7 @@ back to that branch. The full record of what is live: `published.json` on `publi
 | `metrics` | daily 22:00, manual | writes `metrics/metrics.csv` to the `publish-state` branch; red when a token needs attention |
 | `automerge` | Sunday 22:00, manual; only when enabled | holds failing posts, merges the rest, starts `publish` and `blog` |
 | `youtube-upload` | daily 15:30 (08:30 UTC, after YouTube's midnight-Pacific reset), manual | uploads the staged motion-studio batches, oldest first; stops green at the daily upload limit, the rest waits for the next day (`publish/README.md`) |
+| `youtube-metadata` | manual only | applies approved titles, descriptions and playlist moves from `apply.json` on a draft `ytmeta-<name>` release; dry run unless `live`; at most `max_units` (5,000) units a run, then green, the next run continues (`publish/README.md`) |
 
 All times are Asia/Ho_Chi_Minh. GitHub starts scheduled runs hours late in this repository: every run measured on
 12-17 Nov 2026 started 4.5-8.5 h after its cron, and a backup cron 45 min later was just as late (lab-to-prod#32).
@@ -38,6 +39,21 @@ So `publish` and `blog` also have early crons at 00:30 and 03:30. Their first jo
 of the same workflow is already waiting, and skips when the wait would be longer than 5.5 h (a job may run at most
 6 h). The fallback crons go at once when they start; `published.json` keeps them from posting twice. A run's
 `wait` step summary says what it decided. If a morning post is still missing at 09:30, run the workflow by hand.
+
+### Applying approved YouTube copy
+
+New titles, descriptions and playlist moves for videos already up go through `youtube-metadata`, never through
+Studio by hand, so `result.json` records what changed. Steps, with commands, in `publish/README.md` ("Titles,
+descriptions and playlists of videos already up"):
+
+1. `tools/youtube_apply_asset.py` builds `apply.json` from the approved copy.
+2. `gh release create ytmeta-<name> apply.json --draft` stages it.
+3. Run the workflow without `live` and read the summary: every change and the quota estimate.
+4. Run it with `live=true`. A file of about 150 videos needs about 10,000 units, the whole daily quota, and the upload
+   queue uses the same quota. So the default `max_units=5000` spreads it over 2 days: run it again the next day,
+   after the 08:30 UTC upload run has ended. Both workflows share one concurrency group: a run waits for the one in
+   progress, but a second waiting run cancels the first waiting one, so start it when no upload run is waiting.
+5. On `Complete: yes`, spot-check in Studio and delete the draft release.
 
 ## Metrics
 

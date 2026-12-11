@@ -1,0 +1,125 @@
+name: youtube-metadata
+
+# Applies approved copy to videos and playlists already on the channel: new titles and descriptions
+# (videos.update part snippet; status and a scheduled publishAt are never sent), playlist descriptions
+# (playlists.update; the title is kept) and playlist adds and removes (playlistItems). Started by hand only.
+# The approved apply file is staged as apply.json on a DRAFT release tagged ytmeta-<name> (tools/youtube_apply_asset.py
+# builds it); drafts are visible only to people with push access, and the youtube-upload queue never picks them.
+# By hand:
+#   gh workflow run youtube-metadata.yml -f tag=<tag>                     dry run: every change and the quota estimate
+#   gh workflow run youtube-metadata.yml -f tag=<tag> -f live=true        apply, at most max_units units (default 5000)
+# result.json is kept on the draft release after every run, so a re-run skips what is done. When YouTube's daily quota
+# or max_units stops a run, it ends green with a notice; run it again the next day (after midnight Pacific time).
+# The upload queue shares the 10,000 units a day, and both workflows use the concurrency group youtube-upload, so they
+# never run at once. A file named PAUSE at the repository root stops the run before any call.
+run-name: youtube metadata ${{ inputs.live && 'live' || 'dry run' }} ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Draft release holding apply.json (ytmeta-<name>)"
+        required: true
+      live:
+        description: "Really change YouTube (otherwise a dry run)"
+        type: boolean
+        default: false
+      max_units:
+        description: "Stop before passing this many quota units in this run"
+        required: false
+        default: "5000"
+
+permissions: {}
+
+concurrency:
+  group: youtube-upload
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write  # read the draft release, keep result.json on it
+    env:
+      TAG: ${{ inputs.tag }}
+      LIVE: ${{ inputs.live }}
+      MAX_UNITS: ${{ inputs.max_units }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: pip install -r tools/requirements.txt
+
+      - name: Download the apply file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eqx 'ytmeta-[A-Za-z0-9][A-Za-z0-9._-]*'; then
+            echo "::error::tag must be ytmeta- followed by letters, digits, '.', '_' or '-'"
+            exit 1
+          fi
+          if ! printf '%s' "$MAX_UNITS" | grep -Eqx '[1-9][0-9]{0,4}'; then
+            echo "::error::max_units must be a whole number from 1 to 99999"
+            exit 1
+          fi
+          # PAUSE merged on main after this run was started counts too
+          if gh api "repos/$GITHUB_REPOSITORY/contents/PAUSE?ref=$DEFAULT_BRANCH" --silent 2>/dev/null; then
+            echo "PAUSE file on $DEFAULT_BRANCH: nothing is changed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" || draft=""
+          if [ "$draft" != "true" ]; then
+            echo "::error::release $TAG is missing or not a draft; refusing (its assets would be public)"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/meta"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/meta" --pattern apply.json --pattern result.json
+          if [ ! -f "$RUNNER_TEMP/meta/apply.json" ]; then
+            echo "::error::release $TAG has no apply.json"
+            exit 1
+          fi
+          ls -l "$RUNNER_TEMP/meta"
+
+      - name: Apply on YouTube
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          args=(--assets "$RUNNER_TEMP/meta" --tag "$TAG" --max-units "$MAX_UNITS" --summary "$GITHUB_STEP_SUMMARY"
+                --github-output "$RUNNER_TEMP/out")
+          if [ "$LIVE" = "true" ]; then args+=(--live); fi
+          rc=0
+          python -m publish.youtube_metadata "${args[@]}" || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            msg="Stopped at the daily quota or at max_units. Run this workflow again tomorrow to continue."
+            echo "::notice::$msg"
+            printf '\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$rc"
+
+      - name: Keep result.json on the release
+        if: always() && env.LIVE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f "$RUNNER_TEMP/meta/result.json" ]; then
+            gh release upload "$TAG" "$RUNNER_TEMP/meta/result.json" --clobber --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Save result.json
+        if: always() && env.LIVE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: youtube-metadata-${{ inputs.tag }}
+          path: ${{ runner.temp }}/meta/result.json
+          if-no-files-found: ignore
+          retention-days: 30

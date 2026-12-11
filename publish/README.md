@@ -94,6 +94,63 @@ Exit codes of `youtube_release`: 0 complete (or a clean dry run), 1 something fa
 - The `PAUSE` file stops the run before any call. A scheduled run checks out the head of `main`, and the queue asks
   `main` for `PAUSE` again before every batch, so a pause merged during a long run stops it at the next batch.
 
+## Titles, descriptions and playlists of videos already up
+
+The author approves new copy for the channel as data: one apply file with an entry per video (new title, new
+description, playlists to join or leave) and per playlist (new description). `publish/youtube_metadata.py` applies
+it, and the `youtube-metadata` workflow (`.github/workflows/youtube-metadata.yml`, started by hand only) runs it.
+
+- A video: `videos.list` reads the current snippet (50 ids a call). When the title or description differs,
+  `videos.update` with `part=snippet` sends the new ones and resends the current `categoryId`, `tags`,
+  `defaultLanguage` and `defaultAudioLanguage`. Only the snippet goes out: privacy and a scheduled `publishAt` stay
+  as they are.
+- A playlist: found by exact title (`playlists.list`, `mine=true`, every page), then `playlists.update` sends the new
+  description with the current title. The run never renames or creates a playlist: a missing or doubled title fails
+  that step.
+- `playlist_remove`: `playlistItems.list`, then `playlistItems.delete`. `playlist_add`: `playlistItems.list`, then
+  `playlistItems.insert` unless the video is there, with the same HTTP 409 recovery as the upload.
+- Copy that already matches is recorded as `unchanged` with no update call. `result.json` is written after every
+  step and kept on the draft release, so a re-run skips what is done. Copy edited after a run is applied again.
+- Quota: list calls 1 unit; `videos.update`, `playlists.update`, `playlistItems.insert` and `playlistItems.delete`
+  50 units each. The dry run prints an upper bound. `max_units` (default 5,000) caps one run, so the upload queue
+  keeps room in the same 10,000-unit day; YouTube's `quotaExceeded` stops a run too. Either way the run ends green
+  with a notice and the next run continues. Exit codes of `youtube_metadata`: 0 complete (or a clean dry run),
+  1 something failed, 3 stopped at the quota or at `max_units`.
+- The checks on the file are the upload's limits: title 1-100 characters, description at most 5,000 bytes, no `<`
+  or `>`, 11-character video ids, each video and playlist once. A bad file stops the run before any call.
+- `PAUSE` stops the run before any call. The workflow shares the concurrency group `youtube-upload`, so it never runs
+  next to an upload. A run waits for the one in progress, but a second waiting run cancels the first waiting one
+  (GitHub keeps one pending run per group), so start it when no upload run is waiting.
+
+How to run it (the main session, after the author's approval of the copy):
+
+1. Build the asset from the approved copy (the approved JSON and the playlist markdown stay in the workspace):
+
+   ```bash
+   python tools/youtube_apply_asset.py --apply <approved.json> --playlists <playlists.md> --tag ytmeta-2026-12-11 --out apply.json
+   ```
+
+2. Stage it on a draft release (`--draft` keeps it visible only with push access):
+
+   ```bash
+   gh release create ytmeta-2026-12-11 apply.json --draft --title "YouTube metadata 2026-12-11" --notes "Approved copy" --repo nghiep-pham-ecosys/lab-to-prod
+   ```
+
+3. Dry run, then read the job summary (every change, calls and units):
+
+   ```bash
+   gh workflow run youtube-metadata.yml -f tag=ytmeta-2026-12-11 --repo nghiep-pham-ecosys/lab-to-prod
+   ```
+
+4. Live, day 1 and again on day 2 (after midnight Pacific time; the second run continues from `result.json`):
+
+   ```bash
+   gh workflow run youtube-metadata.yml -f tag=ytmeta-2026-12-11 -f live=true --repo nghiep-pham-ecosys/lab-to-prod
+   ```
+
+5. When the summary says `Complete: yes`, check a few videos in Studio, keep the artifact `youtube-metadata-<tag>`,
+   then delete the draft release (`gh release delete ytmeta-2026-12-11 --yes`).
+
 ## Comments
 
 `comments.py` lists the comments on our YouTube videos and Facebook Page posts that we have not answered yet, and
