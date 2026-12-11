@@ -138,7 +138,7 @@ def item(key, kind="video", publish_at="2026-12-01T19:00:00+07:00", captions=Tru
     name = key.split("/")[-1]
     return {"key": key, "kind": kind, "path": ("shorts/" if kind == "short" else "") + f"{name}.mp4",
             "video": f"{name}.mp4", "captions": f"{name}.srt" if captions else None,
-            "title": f"Title of {name}", "description": f"About {name}.\n\nMade with AI: synthetic voice.",
+            "title": f"Title of {name}", "description": f"About {name}.",
             "tags": ["rag", "toy example"], "language": "en", "publish_at": publish_at, "synthetic_media": True, **extra}
 
 
@@ -248,8 +248,10 @@ def test_past_publish_time_is_refused_and_publish_at_moves_the_batch(repo):
 @pytest.mark.parametrize("change, message", [
     ({"title": "x" * 101}, "title must be"),
     ({"title": "a <b>"}, "title must be"),
-    ({"description": "No label here."}, "made with AI"),
-    ({"description": "made with AI " + "x" * 5000}, "description must be"),
+    ({"description": "x" * 5001}, "description must be"),
+    ({"synthetic_media": False}, "synthetic_media must be true (got false)"),
+    ({"synthetic_media": None}, "synthetic_media must be true (got null)"),
+    ({"synthetic_media": "yes"}, "synthetic_media must be true"),
     ({"publish_at": "2026-12-01T19:00:00"}, "no UTC offset"),
     ({"video": "../x.mp4"}, "video must be"),
     ({"captions": "missing.srt"}, "missing.srt is not among the release assets"),

@@ -146,6 +146,8 @@ def test_merge_schedules_facebook_and_uploads_short_for_approved_posts_only(repo
     status = json.loads(start["data"])["status"]
     assert status == {"privacyStatus": "private", "publishAt": "2026-11-17T12:00:00.000Z",
                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False}
+    description = json.loads(start["data"])["snippet"]["description"]
+    assert "Full note: " in description and "AI" not in description  # no AI note (decided 2026-12-11)
     assert state["2026-11-16"]["youtube"]["captions"] is True
     assert not any("linkedin" in u or "telegram" in u for u in ctx.http.urls())
 

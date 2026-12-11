@@ -44,7 +44,6 @@ from .common import Context, Post, PublishError, Skip, check
 NEEDS = ["YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"]
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
 API = "https://www.googleapis.com/youtube/v3"
-AI_NOTE = "Animation rendered from code; script drafted with AI assistance and reviewed by me."
 # Quota (docs checked 12 Nov 2026, see above): every videos.insert takes one of the 100 uploads a day in its own
 # bucket; every captions.insert costs 400 of the 10,000 daily units. The token refresh is OAuth, not the Data API.
 UPLOADS_PER_DAY = 100
@@ -105,7 +104,9 @@ def metadata(ctx: Context, post: Post) -> dict:
     when = publish_at(ctx, post).astimezone(dt.timezone.utc)
     return {
         "snippet": {"title": title, "categoryId": str(ctx.cfg["youtube_category_id"]), "defaultLanguage": "en",
-                    "description": f"{body}\n\nFull note: {post.url(ctx.cfg)}\n\n{AI_NOTE}"},
+                    # no AI note in the text (decided 2026-12-11); a post Short is drawn by code and has no AI
+                    # voice, so containsSyntheticMedia stays false
+                    "description": f"{body}\n\nFull note: {post.url(ctx.cfg)}"},
         "status": {"privacyStatus": "private", "publishAt": when.strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                    "selfDeclaredMadeForKids": False, "containsSyntheticMedia": False},
     }
