@@ -40,8 +40,10 @@ class FakeHTTP:
     """Answers like Google does; counts uploads so each video gets its own id."""
 
     def __init__(self, fail_upload_of=None, fail_captions=False, playlists=None, page_size=50, fail_playlist_add=False,
-                 uploads_left=None, captions_limit=False, playlist_limit=False):
+                 uploads_left=None, captions_limit=False, playlist_limit=False, conflicts=0, conflict_adds=False):
         self.calls, self.uploads = [], 0
+        # the first ``conflicts`` playlistItems.insert calls answer 409; with conflict_adds the video lands anyway
+        self.conflicts, self.conflict_adds = conflicts, conflict_adds
         self.fail_upload_of, self.fail_captions = fail_upload_of, fail_captions
         # daily limits, answered the way Google does: error.errors[].reason
         self.uploads_left, self.captions_limit, self.playlist_limit = uploads_left, captions_limit, playlist_limit
@@ -77,6 +79,13 @@ class FakeHTTP:
             return Resp(403, {"error": "quotaExceeded"})
         snippet = json.loads(kw["data"])["snippet"]
         assert snippet["resourceId"]["kind"] == "youtube#video"
+        if self.conflicts:
+            self.conflicts -= 1
+            if self.conflict_adds:
+                next(p for p in self.playlists if p["id"] == snippet["playlistId"])["videos"].append(
+                    snippet["resourceId"]["videoId"])
+            return Resp(409, {"error": {"code": 409, "message": "Requested entity already exists",
+                                        "errors": [{"reason": "conflict", "domain": "youtube"}]}})
         next(p for p in self.playlists if p["id"] == snippet["playlistId"])["videos"].append(snippet["resourceId"]["videoId"])
         return Resp(200, {"id": "item-new"})
 
@@ -386,6 +395,74 @@ def test_rerun_after_a_failed_add_retries_only_the_playlist_step(repo):
     assert yr.run(ctx_for(repo, http=third), assets, TAG) == 0
     assert third.calls == []
 
+
+
+def run_new_playlist(repo, http):
+    """One video into a playlist the run creates; returns (exit code, ctx, waits, result.json)."""
+    assets = stage(repo, [item("example.en", playlist=PLAYLIST)])
+    ctx, waits = ctx_for(repo, http=http), []
+    code = yr.run(ctx, assets, TAG, wait=waits.append)
+    return code, ctx, waits, json.loads((assets / "result.json").read_text())
+
+
+def playlist_quota(result):
+    q = result["quota"]
+    return q["playlists_list"], q["playlists_insert"], q["playlist_items_list"], q["playlist_items_insert"], q["units"]
+
+
+def test_insert_409_then_listed_counts_as_added(repo):
+    http = FakeHTTP(conflicts=1, conflict_adds=True)
+    code, ctx, waits, result = run_new_playlist(repo, http)
+    assert code == 0 and result["complete"] is True and waits == []
+    assert http.playlist_calls() == [("GET", "playlists"), ("POST", "playlists"), ("POST", "playlistItems"),
+                                     ("GET", "playlistItems")]
+    assert http.playlists[0]["videos"] == ["VID00000001"]
+    assert result["items"]["example.en"]["playlist"] == {"id": "PL0001", "title": "Example playlist", "added": True}
+    # 400 captions + 1 playlists.list + 50 playlists.insert + 50 playlistItems.insert + 1 playlistItems.list
+    assert playlist_quota(result) == (1, 1, 1, 1, 502)
+    assert any("answered HTTP 409; checking whether VID00000001" in line for line in ctx.log)
+    assert any("is in playlist 'Example playlist' after the 409" in line for line in ctx.log)
+
+
+def test_insert_409_then_not_listed_waits_and_inserts_once_more(repo):
+    http = FakeHTTP(conflicts=1)
+    code, ctx, waits, result = run_new_playlist(repo, http)
+    assert code == 0 and result["complete"] is True
+    assert waits == [yr.CONFLICT_RETRY_SECONDS]
+    assert http.playlist_calls() == [("GET", "playlists"), ("POST", "playlists"), ("POST", "playlistItems"),
+                                     ("GET", "playlistItems"), ("POST", "playlistItems")]
+    assert http.playlists[0]["videos"] == ["VID00000001"]
+    assert result["items"]["example.en"]["playlist"]["added"] is True
+    assert playlist_quota(result) == (1, 1, 1, 2, 552)
+    assert any(f"waiting {yr.CONFLICT_RETRY_SECONDS} s, then inserting once more" in line for line in ctx.log)
+    assert any("VID00000001 added to playlist" in line for line in ctx.log)
+
+
+def test_insert_409_twice_leaves_the_batch_incomplete(repo):
+    http = FakeHTTP(conflicts=2)
+    out = repo / "gh-output"
+    assets = stage(repo, [item("example.en", playlist=PLAYLIST)])
+    ctx, waits = ctx_for(repo, http=http), []
+    assert yr.run(ctx, assets, TAG, github_output=out, wait=waits.append) == 1
+    result = json.loads((assets / "result.json").read_text())
+    assert waits == [yr.CONFLICT_RETRY_SECONDS] and http.conflicts == 0
+    assert result["complete"] is False and out.read_text() == "complete=false\n"
+    assert result["playlists"] == {"Example playlist": "PL0001"} and "playlist" not in result["items"]["example.en"]
+    assert http.playlists[0]["videos"] == []
+    assert playlist_quota(result) == (1, 1, 1, 2, 552)
+    assert any("FAIL example.en" in line and "playlist step failed" in line for line in ctx.log)
+    # the re-run retries only the playlist step, as after any failed add
+    again = FakeHTTP(playlists=http.playlists)
+    assert yr.run(ctx_for(repo, http=again), assets, TAG) == 0
+    assert again.playlist_calls() == [("GET", "playlistItems"), ("POST", "playlistItems")]
+
+
+def test_other_insert_errors_are_not_retried(repo):
+    http = FakeHTTP(fail_playlist_add=True)
+    code, ctx, waits, result = run_new_playlist(repo, http)
+    assert code == 1 and waits == []
+    assert http.playlist_calls() == [("GET", "playlists"), ("POST", "playlists"), ("POST", "playlistItems")]
+    assert playlist_quota(result) == (1, 1, 0, 1, 501)
 
 def test_rerun_without_the_playlist_id_does_not_add_twice(repo):
     assets = stage(repo, [item("example.en", playlist=PLAYLIST)])
