@@ -49,8 +49,9 @@ Posts take their content only from project work that is already merged. The ledg
    `python -m pytest -q`, `python tools/validate.py --week <week> --check-links`,
    `python tools/automerge_gate.py --week <week>`, `python -m publish.run --event merge`,
    and a build of the blog with `SHOW_FUTURE=1`.
-10. **Pull request.** Commit, push, open a pull request titled `Week NN (<week>)` with the label
-    `weekly`. Body: a table of the posts (date, series, title, judge mean), each image embedded,
+10. **Pull request.** Commit, push, open a pull request titled
+    `feat: content for week <week>` (for example `2026-W52`, capital W) with the label `weekly`.
+    Body: a table of the posts (date, series, title, judge mean), each image embedded,
     the Shorts, the article title, anything the author must decide, and the lines
     "Minutes I spent reviewing: __" and "Edits I had to make: __" for the author to fill in.
 11. **Report.** One line to the author: the pull request link and anything that needs a decision.

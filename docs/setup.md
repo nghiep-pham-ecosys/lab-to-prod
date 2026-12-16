@@ -187,7 +187,7 @@ anh đã đọc một lần dry-run và thấy đúng.
 
 | Khi nào | Việc | Thời gian |
 | --- | --- | --- |
-| Thứ Bảy / Chủ nhật | Đọc PR "Week NN", sửa hoặc comment, merge trước 22:00 Chủ nhật | 15-20 phút |
+| Thứ Bảy / Chủ nhật | Đọc PR "feat: content for week YYYY-WNN", sửa hoặc comment, merge trước 22:00 Chủ nhật | 15-20 phút |
 | Chủ nhật | Mở `content/<tuần>/x-schedule.md`, hẹn giờ 5 post trên x.com | 5 phút |
 | Chủ nhật | Xuất số liệu LinkedIn thành `metrics/inbox/linkedin-<tuần>.csv` (mẫu trong `metrics/inbox/README.md`) | 5 phút |
 | Thứ Bảy (tuỳ chọn) | Dán `hashnode-<slug>.md` vào Hashnode, điền original URL | 3 phút |
