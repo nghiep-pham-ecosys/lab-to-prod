@@ -69,7 +69,7 @@ the failing lines in the run output.
 ## 5. Pull request
 
 - Branch `week-<week>` from `main`, for example `week-2026-W48`.
-- One PR, titled `Week NN (<week>)`, for example `Week 48 (2026-W48)`, with the label `weekly`.
+- One PR, titled `feat: content for week <week>`, for example `feat: content for week 2026-W52`, with the label `weekly`.
 - The PR holds only that week's files: `content/<week>/`, the week's article in `blog/src/content/posts/`, and topic
   changes to the week's items in `content/calendar.yaml`. Nothing else.
 - Commits: `type: description`, lower case, imperative. Never `Fixes`, `Closes` or `Resolves`.

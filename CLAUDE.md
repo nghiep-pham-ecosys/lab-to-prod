@@ -129,11 +129,14 @@ node render/short/render.mjs content/2026-W47/2026-11-16-dsa-p2
 
 Run the first two before opening a pull request. Open every rendered image, and a few frames
 of every video, before committing them. A red `validate` check blocks the merge.
+`tools/ship/merge` also waits for `ci-result` (validate + gitleaks) and `pr-title`.
 
 ## Working agreement
 
-- One pull request per unit of work. Commit subject: `feat|fix|chore|docs|refactor: description`.
-- The weekly content pull request is titled "Week NN" and contains only that week's folders.
+- One pull request per unit of work. Commit subject and pull request title:
+  `feat|fix|chore|docs|refactor|test|ci: description`. The `pr-title` check enforces the title.
+- The weekly content pull request is titled
+  `feat: content for week YYYY-WNN` (capital W: `automerge` reads the week from it) and contains only that week's folders.
 - Do not edit a post whose `status` is `published`, except to add a correction note.
 - **Manual posts are recorded too.** Before posting by hand (Chrome, Typefully, phone), run
   `python -m publish.record_manual check --key KEY --channel CHANNEL` and open the live profile to confirm the
