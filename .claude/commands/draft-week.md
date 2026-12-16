@@ -1,5 +1,5 @@
 ---
-description: Draft next week's 5 posts, 2 Shorts and 1 article, judge them, and open the weekly pull request
+description: Draft next week's 3 posts (Mon, Wed, Fri), 2 Shorts and 1 article, judge them, and open the weekly pull request
 argument-hint: "[ISO week, e.g. 2026-W47; default: the week that starts next Monday]"
 ---
 
@@ -23,7 +23,8 @@ Posts take their content only from project work that is already merged. The ledg
 - Read the merged change behind each entry before writing (the `write-post` skill says how).
 - If the merged work does not support the item's `topic`, change the topic to fit the work, in
   the calendar, in the same pull request. If nothing fits, leave the post out.
-- A week with fewer items than weekdays posts fewer times. Never fill a gap with an item from
+- A week has at most three posts, on Monday, Wednesday and Friday (trial verdict, `reports/2026-W50.md`). With less
+  merged work it posts fewer times. Never fill a gap with an item from
   `parked:` or with a topic that has no merged work behind it.
 
 ## Steps
@@ -36,7 +37,7 @@ Posts take their content only from project work that is already merged. The ledg
    `write-post`); `tools/format_check.py --week <week>` must show no LinkedIn warning.
 3. **Article.** For the Saturday item, use `write-blog`.
 4. **Facts.** Run the `fact-check` skill on every post and the article. Fix or cut what fails.
-5. **Images.** `render-image` for all five posts. Look at every image.
+5. **Images.** `render-image` for every post. Look at every image.
 6. **Shorts.** `render-short` for the posts whose calendar item has a `short:` block
    (also for an earlier week's post if its Short is scheduled in this week).
 7. **Manual channels.** `python -m publish.run export --week <week>` writes `x.md`,
@@ -49,7 +50,7 @@ Posts take their content only from project work that is already merged. The ledg
    `python tools/automerge_gate.py --week <week>`, `python -m publish.run --event merge`,
    and a build of the blog with `SHOW_FUTURE=1`.
 10. **Pull request.** Commit, push, open a pull request titled `Week NN (<week>)` with the label
-    `weekly`. Body: a table of the 5 posts (date, series, title, judge mean), each image embedded,
+    `weekly`. Body: a table of the posts (date, series, title, judge mean), each image embedded,
     the Shorts, the article title, anything the author must decide, and the lines
     "Minutes I spent reviewing: __" and "Edits I had to make: __" for the author to fill in.
 11. **Report.** One line to the author: the pull request link and anything that needs a decision.

@@ -69,12 +69,12 @@ from a chemist turned AI engineer.* All published text is in English.
 
 | Channel | Format |
 | --- | --- |
-| LinkedIn | 180-280 words + 1 image, weekdays 08:30 (Asia/Ho_Chi_Minh) |
+| LinkedIn | 180-280 words + 1 image, Mon, Wed and Fri 08:30 (Asia/Ho_Chi_Minh), from 2026-W52 (`reports/2026-W50.md`) |
 | Facebook Page | 80-120 words + image |
 | Telegram | short version + image + blog link |
 | X | 1 post of at most 280 characters + image, scheduled by hand (no API) |
 | YouTube Shorts | 1080x1920, 30-60 s, SRT subtitles, title contains #Shorts, Tue and Thu 19:00 |
-| Blog | 5 short notes a week + 1 article of 1,000-1,500 words on Saturday |
+| Blog | 3 short notes a week + 1 article of 1,000-1,500 words on Saturday |
 | DEV | the Saturday article, republished through the API with a canonical link |
 | Hashnode | the Saturday article, pasted by hand (its API is paid) |
 
