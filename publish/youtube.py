@@ -25,6 +25,16 @@ Playlists (docs checked 26 Nov 2026):
 - playlistItems.list takes playlistId and an optional videoId, so one call answers "is this video in it?".
 - playlists.insert and playlistItems.insert accept the youtube.force-ssl scope that captions already need.
 
+Thumbnails (docs checked 17 Dec 2026):
+  https://developers.google.com/youtube/v3/docs/thumbnails/set
+  https://developers.google.com/youtube/v3/docs/errors#thumbnails
+- thumbnails.set takes the raw image bytes (image/jpeg, image/png) and costs 50 units. The youtube.upload or the
+  youtube.force-ssl scope is enough; the refresh token has both.
+- The file limit is 50 MiB, but 2 MiB for Movies videos and for a single-part multipart upload. 2 MiB is the limit here.
+- A channel that may not set custom thumbnails gets 403 forbidden. Too many thumbnails in 24 hours is
+  429 uploadRateLimitExceeded: a refusal of this call only, not a daily limit of the project.
+- A Short takes a thumbnail only after its processing has ended, so only long videos get one.
+
 Daily limits (docs checked 30 Nov 2026):
   https://developers.google.com/youtube/v3/docs/errors
 - videos.insert answers 400 uploadLimitExceeded when the channel has uploaded as many videos as it may; this limit is
@@ -49,6 +59,8 @@ API = "https://www.googleapis.com/youtube/v3"
 UPLOADS_PER_DAY = 100
 CAPTIONS_UNITS = 400
 DAILY_UNITS = 10_000
+THUMBNAIL_UNITS = 50       # thumbnails.set
+MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 LIST_UNITS = 1             # playlists.list, playlistItems.list
 PLAYLIST_INSERT_UNITS = 50  # playlists.insert, playlistItems.insert
 MAX_PLAYLIST_PAGES = 40     # 50 playlists a page: 2,000 playlists before the search gives up
@@ -131,6 +143,20 @@ def insert_captions(ctx: Context, video_id: str, srt: Path, language: str, name:
     yt_check(ctx.http.post(f"{UPLOAD}/captions?uploadType=multipart&part=snippet", headers=auth, files={
         "snippet": (None, json.dumps(meta), "application/json; charset=UTF-8"),
         "file": (srt.name, srt.read_bytes(), "application/octet-stream")}), "YouTube captions")
+
+
+def image_type(image: Path) -> str | None:
+    """image/png or image/jpeg by the first bytes of the file, else None."""
+    with image.open("rb") as fh:
+        head = fh.read(8)
+    return "image/png" if head == b"\x89PNG\r\n\x1a\n" else "image/jpeg" if head[:3] == b"\xff\xd8\xff" else None
+
+
+def set_thumbnail(ctx: Context, video_id: str, image: Path, auth: dict) -> None:
+    """Set the custom thumbnail of a video (one thumbnails.set, 50 units). Raises PublishError when refused."""
+    yt_check(ctx.http.post(f"{UPLOAD}/thumbnails/set", params={"videoId": video_id, "uploadType": "media"},
+                           headers={**auth, "Content-Type": image_type(image) or "application/octet-stream"},
+                           data=image.read_bytes()), "YouTube thumbnails.set")
 
 
 def playlist_pages(ctx: Context, auth: dict, before_call=lambda: None):
