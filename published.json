@@ -726,6 +726,12 @@
       "photo_id": "122115060081556480",
       "scheduled_for": "2026-12-17T08:30:00+07:00",
       "url": "https://www.facebook.com/122115060081556480"
+    },
+    "linkedin": {
+      "at": "2026-12-17T01:15:21+00:00",
+      "comment": true,
+      "id": "urn:li:share:7539136125274238976",
+      "url": "https://www.linkedin.com/feed/update/urn:li:share:7539136125274238976/"
     }
   },
   "2026-12-18": {
