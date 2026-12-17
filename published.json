@@ -732,6 +732,22 @@
       "comment": true,
       "id": "urn:li:share:7539136125274238976",
       "url": "https://www.linkedin.com/feed/update/urn:li:share:7539136125274238976/"
+    },
+    "x": {
+      "at": "2026-12-17T01:53:40+00:00",
+      "id": "2133380072828711337",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2133380072828711337",
+      "via": "chrome"
+    }
+  },
+  "2026-12-17:reply": {
+    "x": {
+      "at": "2026-12-17T01:54:45+00:00",
+      "id": "2133380346435789227",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2133380346435789227",
+      "via": "chrome"
     }
   },
   "2026-12-18": {
