@@ -40,7 +40,9 @@ class FakeHTTP:
     """Answers like Google does; counts uploads so each video gets its own id."""
 
     def __init__(self, fail_upload_of=None, fail_captions=False, playlists=None, page_size=50, fail_playlist_add=False,
-                 uploads_left=None, captions_limit=False, playlist_limit=False, conflicts=0, conflict_adds=False):
+                 uploads_left=None, captions_limit=False, playlist_limit=False, conflicts=0, conflict_adds=False,
+                 thumbnail=None):
+        self.thumbnail = thumbnail  # what thumbnails.set answers instead of 200
         self.calls, self.uploads = [], 0
         # the first ``conflicts`` playlistItems.insert calls answer 409; with conflict_adds the video lands anyway
         self.conflicts, self.conflict_adds = conflicts, conflict_adds
@@ -95,6 +97,8 @@ class FakeHTTP:
             return self._playlist_items(method, kw)
         if url.endswith("/youtube/v3/playlists"):
             return self._playlists(method, kw)
+        if url.endswith("/upload/youtube/v3/thumbnails/set"):
+            return self.thumbnail or Resp(200, {"kind": "youtube#thumbnailSetResponse"})
         if "oauth2.googleapis.com" in url:
             return Resp(200, {"access_token": "ya29.test"})
         if "uploadType=resumable" in url:
@@ -636,6 +640,152 @@ def test_dry_run_of_a_batch_cut_by_the_limit_shows_what_is_left(repo):
     assert ctx.http.calls == []
     assert any("DRY RUN example.en: already uploaded as VID00000001; would finish captions" in line for line in ctx.log)
     assert any("DRY RUN example-1.en" in line for line in ctx.log)
+
+
+# --- thumbnails ------------------------------------------------------------------------------------------------------
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+FORBIDDEN = Resp(403, {"error": {"code": 403, "message": "The authenticated user may not set custom thumbnails.",
+                                 "errors": [{"reason": "forbidden", "domain": "youtube.thumbnail"}]}})
+
+
+def thumb_stage(repo, data=PNG, name="example.en.thumb.png", **extra):
+    items = batch()
+    items[0].update(thumbnail=name, **extra)
+    assets = stage(repo, items)
+    (assets / name).write_bytes(data)
+    return assets
+
+
+def thumb_calls(http):
+    return [(m, kw) for m, u, kw in http.calls if "/thumbnails/" in u]
+
+
+def test_thumbnail_is_set_once_on_the_long_video(repo):
+    assets = thumb_stage(repo)
+    ctx = ctx_for(repo)
+    out, summary = repo / "gh-output", repo / "summary.md"
+    assert yr.run(ctx, assets, TAG, summary=summary, github_output=out) == 0
+    [(method, kw)] = thumb_calls(ctx.http)
+    assert method == "POST" and kw["params"] == {"videoId": "VID00000001", "uploadType": "media"}
+    assert kw["data"] == PNG and kw["headers"]["Content-Type"] == "image/png"
+    assert kw["headers"]["Authorization"] == "Bearer ya29.test"
+    result = json.loads((assets / "result.json").read_text())
+    assert result["items"]["example.en"]["thumbnail"] == {"file": "example.en.thumb.png", "set": True, "tries": 1}
+    assert "thumbnail" not in result["items"]["example-1.en"]
+    assert result["quota"]["thumbnails_set"] == 1 and result["quota"]["units"] == 850
+    assert out.read_text() == "complete=true\n"
+    text = summary.read_text()
+    assert "| playlist | thumbnail |" in text and "| - | set |" in text and "1 thumbnails.set" in text
+
+
+def test_refused_thumbnail_keeps_the_run_green_and_the_rerun_tries_only_it(repo):
+    assets = thumb_stage(repo)
+    out, summary = repo / "gh-output", repo / "summary.md"
+    ctx = ctx_for(repo, http=FakeHTTP(thumbnail=FORBIDDEN))
+    assert yr.run(ctx, assets, TAG, summary=summary, github_output=out) == 0
+    assert len(ctx.http.bodies()) == 2  # the Short went up too
+    assert out.read_text() == "complete=false\n"  # the draft stays, so a later run has the picture
+    result = json.loads((assets / "result.json").read_text())
+    assert result["complete"] is True  # finish-upload may go on: every video is up
+    got = result["items"]["example.en"]["thumbnail"]
+    assert got["set"] is False and got["tries"] == 1 and "HTTP 403" in got["error"]
+    text = summary.read_text()
+    assert "| refused |" in text and "Thumbnail of example.en (VID00000001) refused, try 1 of 3" in text
+    assert "the next run tries again" in text and "Complete: yes" in text
+    assert not any("FAIL" in line for line in ctx.log)
+    # a dry run says what is left; the next live run, after the publish time, sets only the thumbnail
+    dry = ctx_for(repo, live=False)
+    assert yr.run(dry, assets, TAG) == 0 and dry.http.calls == []
+    assert any("already uploaded as VID00000001; would finish thumbnail" in line for line in dry.log)
+    out.unlink()
+    late = ctx_for(repo, now=dt.datetime(2026, 12, 5, 9, 0, tzinfo=TZ))
+    assert yr.run(late, assets, TAG, github_output=out) == 0
+    assert late.http.bodies() == [] and len(thumb_calls(late.http)) == 1
+    assert not any("/captions" in u for u in late.http.urls())
+    result = json.loads((assets / "result.json").read_text())
+    assert result["items"]["example.en"]["thumbnail"] == {"file": "example.en.thumb.png", "set": True, "tries": 2}
+    assert out.read_text() == "complete=true\n"
+
+
+def test_thumbnail_is_given_up_after_three_refusals(repo):
+    assets = thumb_stage(repo)
+    out, summary = repo / "gh-output", repo / "summary.md"
+    for n in range(1, 4):
+        out.unlink(missing_ok=True)
+        assert yr.run(ctx_for(repo, http=FakeHTTP(thumbnail=FORBIDDEN)), assets, TAG, summary=summary, github_output=out) == 0
+        assert out.read_text() == f"complete={'true' if n == 3 else 'false'}\n"
+    assert "try 3 of 3" in summary.read_text() and "set it by hand in YouTube Studio" in summary.read_text()
+    ctx = ctx_for(repo)
+    assert yr.run(ctx, assets, TAG) == 0 and ctx.http.calls == []
+
+
+def test_quota_limit_on_the_thumbnail_waits_without_using_a_try(repo):
+    assets = thumb_stage(repo)
+    out = repo / "gh-output"
+    ctx = ctx_for(repo, http=FakeHTTP(thumbnail=limit_resp(403, "quotaExceeded")))
+    assert yr.run(ctx, assets, TAG, github_output=out) == yr.LIMIT_EXIT
+    assert out.read_text() == "complete=false\nlimit=true\n" and len(ctx.http.bodies()) == 1
+    assert "thumbnail" not in json.loads((assets / "result.json").read_text())["items"]["example.en"]
+    out.unlink()
+    second = FakeHTTP()
+    assert yr.run(ctx_for(repo, http=second), assets, TAG, github_output=out) == 0
+    assert [b["snippet"]["title"] for b in second.bodies()] == ["Title of example-1.en"]
+    assert len(thumb_calls(second)) == 1 and out.read_text() == "complete=true\n"
+
+
+def test_limit_when_only_the_thumbnail_is_left(repo):
+    assets = thumb_stage(repo)
+    yr.run(ctx_for(repo, http=FakeHTTP(thumbnail=FORBIDDEN)), assets, TAG)
+    out = repo / "gh-output"
+    ctx = ctx_for(repo, http=FakeHTTP(thumbnail=limit_resp(403, "quotaExceeded")))
+    assert yr.run(ctx, assets, TAG, github_output=out) == yr.LIMIT_EXIT
+    assert out.read_text() == "complete=false\nlimit=true\n"
+    result = json.loads((assets / "result.json").read_text())
+    assert result["complete"] is True and result["items"]["example.en"]["thumbnail"]["tries"] == 1
+
+
+def test_too_many_thumbnails_is_a_refusal_not_a_daily_limit(repo):
+    assets = thumb_stage(repo)
+    ctx = ctx_for(repo, http=FakeHTTP(thumbnail=limit_resp(429, "uploadRateLimitExceeded")))
+    assert yr.run(ctx, assets, TAG) == 0 and len(ctx.http.bodies()) == 2
+
+
+def test_dry_run_prints_the_thumbnail_step(repo):
+    assets = thumb_stage(repo)
+    ctx = ctx_for(repo, live=False)
+    assert yr.run(ctx, assets, TAG) == 0 and ctx.http.calls == []
+    assert any("thumbnail example.en.thumb.png: set it after the upload (thumbnails.set, 50 units)" in x for x in ctx.log)
+
+
+def test_manifest_without_a_thumbnail_behaves_as_before(repo):
+    assets = stage(repo, batch())
+    ctx = ctx_for(repo)
+    summary = repo / "summary.md"
+    assert yr.run(ctx, assets, TAG, summary=summary) == 0
+    assert thumb_calls(ctx.http) == [] and "thumbnail" not in summary.read_text()
+    assert "thumbnail" not in (assets / "result.json").read_text()
+
+
+@pytest.mark.parametrize("data, name, extra, message", [
+    (b"GIF89a" + b"\x00" * 64, "t.png", {}, "not a PNG or JPEG"),
+    (PNG + b"\x00" * (2 * 1024 * 1024), "t.png", {}, "at most 2,097,152"),
+    (PNG, "t.gif", {}, "must be a .png or .jpg asset name"),
+    (PNG, "t.png", {"kind": "short"}, "only a long video"),
+])
+def test_bad_thumbnail_stops_before_any_call(repo, data, name, extra, message):
+    assets = thumb_stage(repo, data, name, **extra)
+    ctx = ctx_for(repo)
+    assert yr.run(ctx, assets, TAG) == 1 and ctx.http.calls == []
+    assert any(message in line for line in ctx.log), ctx.log
+
+
+def test_missing_thumbnail_asset_stops_before_any_call(repo):
+    assets = thumb_stage(repo)
+    (assets / "example.en.thumb.png").unlink()
+    ctx = ctx_for(repo)
+    assert yr.run(ctx, assets, TAG) == 1 and ctx.http.calls == []
+    assert any("example.en.thumb.png is not among the release assets" in line for line in ctx.log)
 
 
 def test_other_refusals_are_not_a_daily_limit():

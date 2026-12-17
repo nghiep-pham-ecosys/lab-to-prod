@@ -91,7 +91,16 @@ Exit codes of `youtube_release`: 0 complete (or a clean dry run), 1 something fa
   whether the video is there anyway; if not, the run waits 5 s and inserts once more. A failed playlist step leaves
   the batch incomplete; the re-run retries only that step. Quota: 1 unit per list call, 50 per insert. The dry run
   prints the playlist plan and calls nothing.
-- The draft release is deleted only when every item is uploaded (and added to its playlist, when it has one).
+- A long video with a `thumbnail` (the name of a PNG or JPEG asset, at most 2 MiB; `motion-studio stage-upload
+  --thumbnail`) gets it as its custom thumbnail after the upload, captions and playlist (`thumbnails.set`, 50 units). A
+  refused thumbnail does not fail the upload: the run stays green, `result.json` keeps the reason
+  (`thumbnail: {"set": false, "error": ...}`) and the job summary shows it. The draft release stays, and the next run
+  tries only the thumbnail again. After 3 refusals the summary asks for it to be set in YouTube Studio and the draft is
+  deleted. `quotaExceeded` stops the run as above and does not use up a try. `403 forbidden` usually means the channel
+  may not set custom thumbnails: check that its phone number is verified (`docs/setup.md`, section 5). A Short takes no
+  thumbnail here: the API accepts one only after the Short is processed.
+- The draft release is deleted only when every item is uploaded (and added to its playlist, when it has one) and no
+  thumbnail waits for another try.
 - The YouTube secrets are the same three as for Shorts; they reach only the upload step, and `gh` runs there
   without them (the Python upload runs without `GH_TOKEN`).
 - The `PAUSE` file stops the run before any call. A scheduled run checks out the head of `main`, and the queue asks
@@ -299,7 +308,7 @@ Posts made outside the weekly folders use a stable slug key, for example `notes:
 | --- | --- |
 | LinkedIn | The self-serve "Share on LinkedIn" product documents `/v2/ugcPosts` + `/v2/assets?action=registerUpload` with scope `w_member_social`. Tokens last 60 days; refresh tokens are for selected partners only. The comments documentation lists a different scope, so the first comment may be refused: the post is kept and the link is added by hand. A folder with `linkedin.pdf` uses `/rest/documents?action=initializeUpload` + `/rest/posts` instead (same scope, `LinkedIn-Version` header; person-authored document posts not yet verified live). |
 | Facebook | Graph API v27.0. `/{page-id}/photos` with `published=false` and `scheduled_publish_time`, between 10 minutes and 30 days ahead. PNG uploads are capped at 1 MB, so images go up as JPEG. Long-lived Page tokens do not expire by date. Comments (checked 27 Nov 2026): `GET /{object-id}/comments` with `filter=stream` returns every level; `POST /{comment-id}/comments` replies and needs `pages_manage_engagement` and the MODERATE task; comment ids are hidden from tokens without MODERATE. |
-| YouTube | `publishAt` needs `privacyStatus: private`. `videos.insert` has its own quota of 100 calls a day; `captions.insert` costs 400 units. The 2 Nov 2026 revision says uploads from unverified projects are no longer locked to private. There is no Shorts flag. Playlists (checked 26 Nov 2026): `playlists.list` and `playlistItems.list` cost 1 unit, `playlists.insert` and `playlistItems.insert` 50; list pages hold at most 50 items; the inserts accept the `youtube.force-ssl` scope. Comments (checked 27 Nov 2026): `commentThreads.list` and `comments.list` cost 1 unit and return at most 100 items a page; a thread carries only some of its replies; `comments.insert` costs 50 units, replies only to top-level comments and needs `youtube.force-ssl`. |
+| YouTube | `publishAt` needs `privacyStatus: private`. `videos.insert` has its own quota of 100 calls a day; `captions.insert` costs 400 units. The 2 Nov 2026 revision says uploads from unverified projects are no longer locked to private. There is no Shorts flag. Playlists (checked 26 Nov 2026): `playlists.list` and `playlistItems.list` cost 1 unit, `playlists.insert` and `playlistItems.insert` 50; list pages hold at most 50 items; the inserts accept the `youtube.force-ssl` scope. Thumbnails (checked 17 Dec 2026): `thumbnails.set` costs 50 units and accepts `youtube.upload` or `youtube.force-ssl`, both in the token; PNG or JPEG up to 50 MiB, but 2 MiB in a single-part multipart upload and for Movies; too many in 24 hours is `429 uploadRateLimitExceeded`. Comments (checked 27 Nov 2026): `commentThreads.list` and `comments.list` cost 1 unit and return at most 100 items a page; a thread carries only some of its replies; `comments.insert` costs 50 units, replies only to top-level comments and needs `youtube.force-ssl`. |
 | Telegram | `sendPhoto`, caption up to 1,024 characters, photo up to 10 MB. No method returns channel view counts. |
 | DEV | `POST /api/articles` with the `api-key` header; at most 4 tags, sent as a comma-separated string. |
 | Hashnode | Free API access was retired on 13 May 2026; every request needs a Pro plan. Not used. |

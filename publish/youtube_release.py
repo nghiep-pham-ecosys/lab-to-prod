@@ -25,6 +25,11 @@ The youtube-upload workflow downloads the assets with GITHUB_TOKEN into one fold
   whether the video is there anyway; if it is not, the run waits a few seconds and inserts once more. A failed
   playlist step leaves the batch incomplete; the re-run retries only that step. Items without ``playlist`` skip all
   of this.
+- An item with ``thumbnail`` (long videos only) gets that asset as its custom thumbnail after the upload, as its last
+  step (thumbnails.set). A refused thumbnail is not a failure: the batch stays ``complete`` and the run green, and the
+  refusal is in result.json and the summary. The step output is then ``complete=false``, so the workflow keeps the
+  draft release and the next run tries only the thumbnail again, ``MAX_THUMBNAIL_TRIES`` times in all; after that the
+  summary asks for it to be set in Studio and the draft goes. A daily limit does not use up a try.
 - Quota is logged per call (see youtube.py) and totalled in result.json.
 - The PAUSE file at the repository root stops the run before any call.
 
@@ -34,9 +39,11 @@ manifest.json (written by ``motion-studio stage-upload``)::
      "items": [{"key": "rag.en", "kind": "video", "path": "rag.en.mp4", "video": "rag.en.mp4",
                 "captions": "rag.en.srt", "title": "...", "description": "...", "tags": ["rag"],
                 "language": "en", "publish_at": "2026-12-01T19:00:00+07:00", "synthetic_media": true,
-                "playlist": {"title": "...", "description": "...", "privacy": "public"}}]}
+                "playlist": {"title": "...", "description": "...", "privacy": "public"},
+                "thumbnail": "rag.en.thumb.png"}]}
 
 ``playlist`` is optional; ``description`` defaults to "" and ``privacy`` (public, unlisted or private) to public.
+``thumbnail`` is optional: a PNG or JPEG asset of at most 2 MiB; without it YouTube picks a frame.
 ``synthetic_media`` must be ``true`` on every item: it sets YouTube's altered or synthetic content flag, which is how
 these videos disclose their AI voices and images. The description needs no "made with AI" text (decided 2026-12-11).
 
@@ -45,10 +52,13 @@ result.json (read by ``motion-studio finish-upload``)::
     {"version": 1, "tag": "yt-rag-en", "job": "rag", "complete": true,
      "items": {"rag.en": {"path": "rag.en.mp4", "video_id": "...", "url": "...", "publish_at": "...Z",
                           "captions": true, "uploaded_at": "...",
-                          "playlist": {"id": "PL...", "title": "...", "added": true}}},
+                          "playlist": {"id": "PL...", "title": "...", "added": true},
+                          "thumbnail": {"file": "rag.en.thumb.png", "set": true, "tries": 1}}},
      "playlists": {"<title>": "PL..."},
      "quota": {"videos_insert": 1, "captions_insert": 1, "playlists_list": 1, "playlists_insert": 0,
                "playlist_items_list": 1, "playlist_items_insert": 1, "units": 452}}
+
+A refused thumbnail has ``"set": false`` and an ``error``; ``quota.thumbnails_set`` is there once one was tried.
 """
 from __future__ import annotations
 
@@ -61,9 +71,9 @@ import time
 from pathlib import Path, PurePosixPath
 
 from .common import ROOT, Context, PublishError, default_env, load_config, paused
-from .youtube import (CAPTIONS_UNITS, DAILY_UNITS, LIST_UNITS, PLAYLIST_INSERT_UNITS, UPLOADS_PER_DAY, DailyLimit,
-                      access_token, add_to_playlist, create_playlist, insert_captions, playlist_has_video,
-                      playlist_pages, upload_video)
+from .youtube import (CAPTIONS_UNITS, DAILY_UNITS, LIST_UNITS, MAX_THUMBNAIL_BYTES, PLAYLIST_INSERT_UNITS,
+                      THUMBNAIL_UNITS, UPLOADS_PER_DAY, DailyLimit, access_token, add_to_playlist, create_playlist,
+                      image_type, insert_captions, playlist_has_video, playlist_pages, set_thumbnail, upload_video)
 
 VERSION = 1
 LIMIT_EXIT = 3  # stopped at a daily limit, nothing failed: the next run continues
@@ -77,6 +87,7 @@ LANG_NAMES = {"en": "English", "vi": "Tiếng Việt"}
 MAX_PLAYLIST_TITLE = 150         # characters (verify: not stated on the playlists resource page, 26 Nov 2026)
 MAX_PLAYLIST_DESCRIPTION = 5000  # bytes (verify, as above)
 PLAYLIST_PRIVACY = ("public", "unlisted", "private")
+MAX_THUMBNAIL_TRIES = 3  # runs that try a refused thumbnail before it is left to Studio
 CONFLICT_RETRY_SECONDS = 5  # wait before the one retry of a playlistItems.insert that answered HTTP 409
 QUOTA_KEYS = ("videos_insert", "captions_insert", "playlists_list", "playlists_insert", "playlist_items_list",
               "playlist_items_insert", "units")
@@ -151,7 +162,25 @@ def _check_item(i: int, item: object, assets: Path, keys: set[str]) -> list[str]
                         "videos made with AI tools are disclosed through YouTube's altered or synthetic content setting")
     if "playlist" in item:
         problems += _check_playlist(item["playlist"], where)
+    if "thumbnail" in item:
+        problems += _check_thumbnail(item, assets, where)
     return problems
+
+
+def _check_thumbnail(item: dict, assets: Path, where: str) -> list[str]:
+    name = item["thumbnail"]
+    if not isinstance(name, str) or not NAME_RE.fullmatch(name) or not name.endswith((".png", ".jpg", ".jpeg")):
+        return [f"{where}: thumbnail must be a .png or .jpg asset name"]
+    if item.get("kind") != "video":
+        return [f"{where}: only a long video (kind video) takes a thumbnail"]
+    path = assets / name
+    if not path.is_file():
+        return [f"{where}: {name} is not among the release assets"]
+    if path.stat().st_size > MAX_THUMBNAIL_BYTES:
+        return [f"{where}: {name} is {path.stat().st_size:,} bytes; a thumbnail has at most {MAX_THUMBNAIL_BYTES:,}"]
+    if image_type(path) is None:
+        return [f"{where}: {name} is not a PNG or JPEG picture"]
+    return []
 
 
 def _check_playlist(pl: object, where: str) -> list[str]:
@@ -263,8 +292,22 @@ def in_playlist(it: dict, done: dict | None) -> bool:
 
 
 def finished(it: dict, done: dict | None) -> bool:
-    """The item needs no more calls: uploaded, captions not waiting for the limit, in its playlist."""
+    """The item is done: uploaded, captions not waiting for the limit, in its playlist. Its thumbnail may still wait
+    (``thumbnail_waits``); that alone never makes a batch incomplete."""
     return bool(done and done.get("video_id")) and not done.get("captions_pending") and in_playlist(it, done)
+
+
+def thumbnail_waits(it: dict, done: dict | None) -> bool:
+    """The item has a ``thumbnail`` that is not set yet and may be tried (again)."""
+    if not it.get("thumbnail"):
+        return False
+    got = (done or {}).get("thumbnail") or {}
+    return got.get("set") is not True and got.get("tries", 0) < MAX_THUMBNAIL_TRIES
+
+
+def settled(it: dict, done: dict | None) -> bool:
+    """No later run has anything left to call for the item."""
+    return finished(it, done) and not thumbnail_waits(it, done)
 
 
 def captions_cell(done: dict) -> str:
@@ -277,14 +320,37 @@ def playlist_cell(it: dict, done: dict) -> str:
     return f"{it['playlist']['title']} ({'added' if in_playlist(it, done) else 'not added'})"
 
 
+def thumbnail_cell(it: dict, done: dict) -> str:
+    if not it.get("thumbnail"):
+        return "-"
+    got = done.get("thumbnail") or {}
+    return "set" if got.get("set") is True else "refused" if got.get("error") else "not set"
+
+
+def thumbnail_notes(result: dict, items: list[dict]) -> list[str]:
+    """One summary line per refused thumbnail: why, and what happens next."""
+    notes = []
+    for it in items:
+        done = result["items"].get(it["key"]) or {}
+        got = done.get("thumbnail") or {}
+        if not it.get("thumbnail") or got.get("set") is True or not got.get("error"):
+            continue
+        then = "the next run tries again" if thumbnail_waits(it, done) else "set it by hand in YouTube Studio"
+        notes.append(f"Thumbnail of {it['key']} ({done.get('video_id')}) refused, try {got['tries']} of "
+                     f"{MAX_THUMBNAIL_TRIES}: {got['error']}. The video is up; {then}.")
+    return notes
+
+
 def summary_table(result: dict, items: list[dict], live: bool, limit: str | None = None) -> str:
-    rows = ["| item | kind | publish at (UTC) | video | captions | playlist |", "| --- | --- | --- | --- | --- | --- |"]
+    thumbs = any(it.get("thumbnail") for it in items)  # the column is there only when the batch has one
+    rows = ["| item | kind | publish at (UTC) | video | captions | playlist |" + (" thumbnail |" if thumbs else ""),
+            "| --- | --- | --- | --- | --- | --- |" + (" --- |" if thumbs else "")]
     for it in items:
         done = result["items"].get(it["key"], {})
         when = youtube_time(parse_time(it["publish_at"], it["key"]))
         video = done.get("video_id") or ("not uploaded" if live else "dry run")
         rows.append(f"| {it['key']} | {it['kind']} | {when} | {video} | {captions_cell(done)} "
-                    f"| {playlist_cell(it, done)} |")
+                    f"| {playlist_cell(it, done)} |" + (f" {thumbnail_cell(it, done)} |" if thumbs else ""))
     q = result["quota"]
     rows.append("")
     playlist_calls = ""
@@ -292,18 +358,21 @@ def summary_table(result: dict, items: list[dict], live: bool, limit: str | None
         playlist_calls = (f", {q['playlists_list']} playlists.list, {q['playlists_insert']} playlists.insert, "
                           f"{q['playlist_items_list']} playlistItems.list, {q['playlist_items_insert']} "
                           "playlistItems.insert")
+    if q.get("thumbnails_set"):
+        playlist_calls += f", {q['thumbnails_set']} thumbnails.set"
     rows.append(f"Quota this batch: {q['videos_insert']} videos.insert (of {UPLOADS_PER_DAY} uploads a day), "
                 f"{q['captions_insert']} captions.insert{playlist_calls} = {q['units']} units (of {DAILY_UNITS:,} a day).")
     rows.append(f"Complete: {'yes' if result['complete'] else 'no'}.")
+    rows += thumbnail_notes(result, items)
     if limit:
-        left = [it["key"] for it in items if not finished(it, result["items"].get(it["key"]))]
+        left = [it["key"] for it in items if not settled(it, result["items"].get(it["key"]))]
         rows.append(f"Daily limit reached ({limit}). {len(left)} item(s) wait for the next run: {', '.join(left)}.")
     return "\n".join(rows) + "\n"
 
 
 def spend(ctx: Context, result: dict, key: str, method: str, units: int) -> None:
     """Count one Data API call in result.json and log it, before the call is made (a refused call costs too)."""
-    result["quota"][key] += 1
+    result["quota"][key] = result["quota"].get(key, 0) + 1
     result["quota"]["units"] += units
     ctx.say(f"       quota: {method}, {units} unit{'s' if units != 1 else ''}")
 
@@ -397,7 +466,8 @@ def playlist_plan(it: dict) -> str:
 def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, result_path: Path | None = None,
         summary: Path | None = None, github_output: Path | None = None, wait=time.sleep) -> int:
     """Upload the batch (live) or print its plan (dry run). Returns the exit code: 0 only if nothing failed and,
-    when live, every item is uploaded; LIMIT_EXIT when a daily limit stopped an otherwise clean run.
+    when live, every item is uploaded (a refused thumbnail does not count as failed); LIMIT_EXIT when a
+    daily limit stopped an otherwise clean run.
     ``wait`` is the sleep before a playlist insert is retried after HTTP 409 (tests pass a stub)."""
     result_path = result_path or assets / "result.json"
 
@@ -463,16 +533,35 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
                     f"({str(exc)[:200]}); run the workflow again to retry only that step")
             failures += 1
 
+    def thumbnail_step(it: dict, entry: dict) -> None:
+        name, key = it["thumbnail"], it["key"]
+        tries = (entry.get("thumbnail") or {}).get("tries", 0)
+        try:
+            token = get_auth()
+            spend(ctx, result, "thumbnails_set", "thumbnails.set", THUMBNAIL_UNITS)
+            tries += 1  # only a call counts: a failed token refresh does not use up a try
+            set_thumbnail(ctx, entry["video_id"], assets / name, token)
+            entry["thumbnail"] = {"file": name, "set": True, "tries": tries}
+            ctx.say(f"       thumbnail {name} set")
+        except DailyLimit as exc:
+            stop(key, f"the video is up as {entry['video_id']}, its thumbnail waits", exc)
+        except Exception as exc:  # noqa: BLE001 - the video is up; a thumbnail never fails the batch
+            entry["thumbnail"] = {"file": name, "set": False, "tries": tries,
+                                  "error": " ".join(str(exc).split())[:200]}
+            ctx.say(f"  WARN {thumbnail_notes(result, [it])[0]}")
+        save(result_path, result)
+
     for it in items:
         if limit:
             break
         key, when = it["key"], parse_time(it["publish_at"], it["key"])
         done = result["items"].get(key)
         if done and done.get("video_id"):
-            if finished(it, done):
+            if settled(it, done):
                 ctx.say(f"  {key}: already uploaded as {done['video_id']}, skipped")
                 continue
-            steps = (["captions"] if done.get("captions_pending") else []) + ([] if in_playlist(it, done) else ["playlist"])
+            steps = (["captions"] if done.get("captions_pending") else []) + ([] if in_playlist(it, done) else ["playlist"]) \
+                + (["thumbnail"] if thumbnail_waits(it, done) else [])
             if not ctx.live:
                 plan = f"; {playlist_plan(it)}" if "playlist" in steps else ""
                 ctx.say(f"  DRY RUN {key}: already uploaded as {done['video_id']}; would finish {' and '.join(steps)}"
@@ -483,6 +572,8 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
                 captions_step(it, done)
             if not limit and not in_playlist(it, done):
                 playlist_step(it, done)
+            if not limit and thumbnail_waits(it, done):
+                thumbnail_step(it, done)
             continue
         if when <= ctx.now:
             ctx.say(f"  FAIL {key}: publish time {when.isoformat()} is in the past; not back-posting "
@@ -495,6 +586,9 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
             ctx.say(f"  DRY RUN {line}")
             if it.get("playlist"):
                 ctx.say(f"          {playlist_plan(it)}")
+            if it.get("thumbnail"):
+                ctx.say(f"          thumbnail {it['thumbnail']}: set it after the upload (thumbnails.set, "
+                        f"{THUMBNAIL_UNITS} units)")
             continue
         try:
             video_id = upload_video(ctx, assets / it["video"], body_for(ctx, it), get_auth())
@@ -517,9 +611,12 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
             captions_step(it, entry)
         if it.get("playlist") and not limit:
             playlist_step(it, entry)
-    complete = False
+        if it.get("thumbnail") and not limit:
+            thumbnail_step(it, entry)
+    complete = nothing_left = False
     if ctx.live:
         complete = all(finished(it, result["items"].get(it["key"])) for it in items)
+        nothing_left = all(settled(it, result["items"].get(it["key"])) for it in items)
         result["complete"] = complete
         save(result_path, result)
     table = summary_table(result, items, ctx.live, limit)
@@ -527,12 +624,13 @@ def run(ctx: Context, assets: Path, tag: str, publish_at: str | None = None, res
     if summary:
         with open(summary, "a", encoding="utf-8") as fh:
             fh.write(f"## YouTube upload {tag} ({'live' if ctx.live else 'dry run'})\n\n{table}")
-    limited = bool(limit) and not complete
+    # complete=true makes the workflow delete the draft release, so a thumbnail that waits keeps it at false
+    limited = bool(limit) and not nothing_left
     if failures:
-        return finish(1, complete, limited)
+        return finish(1, nothing_left, limited)
     if limited:
-        return finish(LIMIT_EXIT, complete, limited)
-    return finish(0 if complete or not ctx.live else 1, complete)
+        return finish(LIMIT_EXIT, nothing_left, limited)
+    return finish(0 if complete or not ctx.live else 1, nothing_left)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -547,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--live", action="store_true", help="really upload; without it nothing is called")
     ap.add_argument("--result", type=Path, help="result file (default: <assets>/result.json)")
     ap.add_argument("--summary", type=Path, help="append a markdown summary here (the job summary in Actions)")
-    ap.add_argument("--github-output", type=Path, help="append complete=true|false (and limit=true at a daily limit) here (step outputs in Actions)")
+    ap.add_argument("--github-output", type=Path, help="append complete=true|false (true: nothing left to do, the draft can go; and limit=true at a daily limit) here (step outputs in Actions)")
     args = ap.parse_args(argv)
     session = requests.Session()
     session.request = _with_timeout(session.request)
