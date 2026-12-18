@@ -1,0 +1,3 @@
+source WAV: L minus R peak -91.0 dB, true peak -16.1 dBTP
+PNS on (ffmpeg default): L minus R peak -31.4 dB, true peak -15.7 dBTP
+PNS off (-aac_pns 0): L minus R peak -66.2 dB, true peak -16.2 dBTP

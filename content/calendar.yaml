@@ -237,6 +237,40 @@ weeks:
         slug: ai-eng-p10
         topic: "Planning posts from topics: a check that fails any post with no merged work behind it"
         work: [l2p-work-ledger, l2p-work-link-checks]
+  - week: 2026-W52
+    stage: three-a-week
+    experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); review after four weeks"
+    # Chosen by the author on 18 Dec from merged work. No Shorts and no Saturday article this week.
+    # sim-p6 reuses psl-runner-overflow (ai-eng-p8 covered the runner check); this part is about the model's limits.
+    items:
+      - date: 2026-12-21
+        series: simulation
+        part: 6
+        slug: sim-p6
+        topic: "At the float64 edge a stirred tank with no reaction returns NaN, not 0: code the limit or refuse"
+        work: [psl-cstr-skeleton, psl-runner-overflow]
+      - date: 2026-12-23
+        series: ai-engineering
+        part: 11
+        slug: ai-eng-p11
+        topic: "CUDA_VISIBLE_DEVICES empty is not CPU only: three places a CPU run still asked torch for a GPU"
+        work: [nms-cpu-run-off-gpu, ecosys-lesson-cpu-device-check]
+      - date: 2026-12-25
+        series: ai-engineering
+        part: 12
+        slug: ai-eng-p12
+        topic: "AAC noise substitution and the true peak: measure the encoded file, not the mix before it"
+        work: nms-aac-pns-true-peak
+  - week: 2026-W53
+    stage: three-a-week
+    experiment: "three posts a week; only the Monday item is planned so far"
+    items:
+      - date: 2026-12-28
+        series: cloud-devops
+        part: 7
+        slug: cloud-p7
+        topic: "A green CI run on a dependency patch: diff the build output before and after"
+        work: [l2p-gitleaks-pr-title, l2p-render-short-patches, l2p-blog-xml-parser-patch]
 
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with

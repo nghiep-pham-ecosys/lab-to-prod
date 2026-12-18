@@ -1,0 +1,8 @@
+before: import, then set the environment, then close() with is_available()
+  probe ('device_count', None, None)
+  probe ('is_available', None, None)
+  probe ('is_available', '', '1')
+after: set the environment first, then import, then close() with is_initialized()
+  probe ('device_count', '', '1')
+  probe ('is_available', '', '1')
+probes in close(): 0

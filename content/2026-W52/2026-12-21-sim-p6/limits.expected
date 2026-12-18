@@ -1,0 +1,6 @@
+largest float64: 1.7976931348623157e+308
+V / Q on paper: 1e608 s
+k = 0.0: tau = inf, Da = nan, X = nan; physics says X = 0 (no reaction)
+k = 0.01: tau = inf, Da = inf, X = nan; physics says X = 1 (limit as Da -> inf)
+0 * inf = nan
+inf / inf = nan

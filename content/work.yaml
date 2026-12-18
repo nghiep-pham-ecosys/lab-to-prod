@@ -285,3 +285,48 @@ entries:
       The runner returns a structured error instead of crashing or passing bad numbers: an integer
       too large for a float is an input issue with its path, and a NaN or infinity anywhere in a
       result becomes a model error rather than ok.
+  - id: nms-aac-pns-true-peak
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/107
+    merged: 2026-12-15
+    what: >-
+      Every AAC encode turns off perceptual noise substitution, which put noise between the channels of a mono
+      narration; isolated clicks are limited before loudnorm, and the encoded file is measured as the quality gate
+      measures it and normalised again with a lower true-peak target when needed (at most 2 passes).
+  - id: nms-cpu-run-off-gpu
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/118
+    merged: 2026-12-17
+    what: >-
+      A voice or subtitle run asked for the CPU no longer asks torch about a GPU: the pipeline passes --device to
+      the voice step, the engines' close() checks is_initialized() instead of is_available(), and the environment
+      that hides the GPU is set before the first import of torch.
+  - id: ecosys-lesson-cpu-device-check
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/137
+    merged: 2026-12-17
+    what: >-
+      A workspace lesson: check a CPU-only run at the GPU device, not at the flag, by watching the job for an open
+      device file, setting the torch environment before the first import, or binding the device away for a hard
+      guarantee.
+  - id: l2p-gitleaks-pr-title
+    repo: lab-to-prod
+    ref: https://github.com/nghiep-pham-ecosys/lab-to-prod/pull/91
+    merged: 2026-12-17
+    what: >-
+      A gitleaks scan of the full history, a ci-result gate over validate and gitleaks, and a pr-title check that
+      reads the title only through an environment variable; the weekly pull request title moves to the same format.
+  - id: l2p-render-short-patches
+    repo: lab-to-prod
+    ref: https://github.com/nghiep-pham-ecosys/lab-to-prod/pull/92
+    merged: 2026-12-17
+    what: >-
+      Patches for six Dependabot alerts in the Short renderer (Remotion 4.0.543 to 4.0.550 and a semver override);
+      a published Short rendered again matches the original over 1,320 frames (SSIM mean 0.99997).
+  - id: l2p-blog-xml-parser-patch
+    repo: lab-to-prod
+    ref: https://github.com/nghiep-pham-ecosys/lab-to-prod/pull/94
+    merged: 2026-12-17
+    what: >-
+      fast-xml-parser 5.12.0 to 5.12.1 in the blog, clearing one Dependabot alert; the site builds 42 pages before
+      and after with all 84 output files identical.

@@ -1,0 +1,141 @@
+{
+  "week": "2026-W52",
+  "judged_at": "2026-12-18T08:23:14+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2026-12-21-sim-p6": {
+      "sha256": "c06c4cd193a7813530c3f956894c3f78a478071e816dc241403968b93535a7ce",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.4,
+      "notes": "Work changes I opened: process-sim-lab PR #2 (gh pr view/diff: merged 2026-11-13; it adds units/cstr.py with tau = V/Q, Da = k*tau, X = Da/(1+Da), with Fogler ch. 5 cited in the docstring) and PR #39 (merged 2026-12-03T23:50Z; it changes runner.py with _non_finite_path and model_error 'the result is not finite at {bad}; the inputs are outside the range the model can compute', and schemas.py for the OverflowError case; it adds test_non_finite_result_is_a_model_error with k=0.0, V=1e308, Q=1e-300). cstr.py at 1bc957d has the same order of operations as the post. Both repos are public. What I checked: limits.py runs (python3 -I) and its output matches limits.expected byte for byte. I ran the real runner from git archive 1bc957d with k=0 and k=0.01. Both return model_error with exactly the message the Telegram section quotes, so 'refuses both' and 'a model_error that ends ...' are correct. 1e308/1e-300 = 1e608, DBL_MAX 1.797e308, 0*inf = NaN and inf/inf = NaN are all correct. Sources: both links return 200. The Python docs say 'maximum representable positive finite float'. The Rawlings and Ekerdt ch. 4 slides have cAs = cAf/(1 + k tau) (p. 53) and tau = VR/Qf (p. 59), which gives the post's X. Part 8 (ai-eng-p8) is published (publish-state branch: LinkedIn, FB and X on 14 Dec) and is about the runner check, as the post says. validate and format_check pass. What is imprecise: (1) The 'fast reaction' label in the hook, card row, Facebook and LinkedIn. At tau = 1e608 s, X tends to 1 for any k > 0. k = 0.01 1/s is the library's ordinary test rate (X = 5/6 at tau = 500 s in test_cstr.py), so it is not a fast reaction. The case split is really 'no reaction' vs 'any reaction', and the size of tau drives the limit. A chemical engineer will notice. 'Any reaction at all' or 'k = 0.01 1/s' would be exact. (2) The hook says '1 is the right conversion'. The exact value is 1 - 1e-606. The body's 'tends to 1' covers this, so it is minor. Work link: the k=0.01 case and the runner's refusal of it are not in either merged change. They are my run and the folder's stand-in script. The post says so ('the fast-reaction case the test does not cover'), so this is acceptable but keeps sources at 4. One idea: the post is clear and single, but it reuses the test, the k=0 arithmetic and the fix from ai-eng-p8, published one week earlier. Half of the lesson ('refuse') is p8's fix, and the other half ('code the limit') is something the post says was not done. Voice: first person, short sentences, an admitted limit, 4 hashtags, correct sign-off, no hype. No banned info found. What would raise the scores: replace 'fast reaction' with 'any reaction (k > 0)' or name k = 0.01 1/s in the hook, card and Facebook. To lift one_clear_idea, give a sentence on why someone who read p8 should read this.",
+      "format": {
+        "linkedin": {
+          "words": 264,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 108,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            242
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "limits.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-23-ai-eng-p11": {
+      "sha256": "f548e47ccbbcd1bba4a6ed60bc539a9b1a02a046f842b2c2826c8e45ed1fe66b",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.4,
+      "notes": "Work changes I opened: nghiep-motion-studio PR #118 (gh pr view/diff, merged 2026-12-17T15:53Z, public) and ecosys PR #137 (merged 2026-12-17T16:34Z, public; it adds one lesson to skills/lessons/lessons.md). The PR #118 diff shows all three fixes the post names. pipeline.py adds '--device', self.device to the voice step. close() in chatterbox_backend, kokoro_tts and vieneu_tts goes from is_available() to is_initialized(). cpuonly.py sets CPU_ENV = {CUDA_VISIBLE_DEVICES: '', PYTORCH_NVML_BASED_CUDA_CHECK: '1'} and cli.py calls stay_on_cpu before the imports in narrate and subtitles. Test count: 8 new (1 in test_pipeline.py plus 7 in test_tts_cpu.py) and 3 changed (2 in test_gpu_steps.py, 1 in test_pipeline.py). The post's '8 new and 3 changed' is correct; the PR body's '9' is not. 'One voice engine made a line on the CPU with the device closed' matches the PR body (Kokoro). 'Two runs stopped' matches the lesson's Seen line. I read the source in the TTS venv (torch 2.11.0+cu128, thinc 8.3.14) without importing it. is_available() with PYTORCH_NVML_BASED_CUDA_CHECK=1 returns device_count() > 0. Otherwise it calls _cuda_getDeviceCount, which the comment says runs cuInit. With CUDA_VISIBLE_DEVICES='', _parse_visible_devices returns [] because _strtoul('') = -1, so _device_count_nvml returns 0 and device_count() never reaches _cuda_getDeviceCount. thinc/compat.py calls torch.cuda.device_count() and torch.cuda.amp.common.amp_definitely_not_available(), which is 'not (torch.cuda.is_available() or ...)', at import. The post's correction of its own PR is therefore right. is_initialized() only reads a flag. probe_order.py runs and matches its .expected file. It is labelled a toy, and the post quotes none of its output. validate and format_check pass. The images are 1200x1200 by eye and both are legible. What keeps technical_accuracy at 4: (1) The central claim, that under WSL cuInit opens /dev/dxg even with CUDA_VISIBLE_DEVICES empty, rests on the PR's observation. It is plausible because the WSL libcuda enumerates adapters through dxcore before it applies the filter, but I could not reproduce it (no GPU jobs allowed). (2) 'I found all three by watching the job for an open /dev/dxg' says a little more than the merged work shows. The lesson says to watch the device and that the check stopped two runs, and the PR shows the import case was seen at 'import kokoro'. It does not show that the missing --device and close() cases were found that way rather than by reading the code. 'The device check stopped two runs and pointed me to all three' is closer to the evidence. Sources: sources: [] is allowed for this series, and every number traces to the merged diff or the lesson. But the post's key technical claim contradicts its own PR and rests on torch source that is not linked. A link to torch/cuda/__init__.py at tag v2.11.0 (is_available and _device_count_nvml) would make that claim checkable and raise sources to 5. Note that cpuonly.py on main still says device_count() initialises CUDA; the post corrects this in public, which is fine. One idea: the hook names the mistake and the lesson is usable. The correction paragraph and three numbered items make it dense for 280 words. Voice: first person, short sentences, an honest correction, 4 hashtags, correct sign-off, no hype or emoji. Banned info: the machine crash, WSL and /dev/dxg describe the author's own machine. No employer, client or colleague, no private links, and both repos are public and listed in work.yaml. I edited and committed nothing.",
+      "format": {
+        "linkedin": {
+          "words": 266,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 101,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            235
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 0,
+          "scripts": [
+            "probe_order.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-25-ai-eng-p12": {
+      "sha256": "df6c6a20520cf7a8a7732a5d5aba83b4bb8bc903187ff36c35cae8a61099e2e6",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work opened: nghiep-motion-studio PR #107 (view and diff), merged 2026-12-15T11:04Z. Every number in the post is in the change. From docs/spec.md: the quiet lesson at -2.0 dBTP out of loudnorm and +0.9 after the encode; the re-render with PNS off and the click limiter at -1.47 dBTP; the synthetic burst going from -2.0 to +0.14 dBTP, then one step-6 pass (TP target -3.64) to -1.49 dBTP; the trigger above -1.2 dBTP and at most 2 passes; loudnorm aiming 1 dB under the gate's -1 dBTP. From the PR body: side peak -18.7 dB, then -38.8 dB with -aac_pns 0, and the lesson at -14.3 LUFS, -1.5 dBTP, gate 8/8. From the diff: aac_args sets -aac_pns 0, and declick_filter adds an alimiter before loudnorm. The layer order matches the spec, and the post correctly says the safety net is for the synthetic burst, not the real lesson. I ran pns_side.py with the local ffmpeg; it matches pns_side.expected exactly (-31.4 and -66.2 dB) and is labelled as a toy test. Sources: the ffmpeg-codecs page says of aac_pns 'replace low entropy high frequency bands with imperceptible white noise during the decoding process. By default, it's enabled', and `ffmpeg -h encoder=aac` shows 'default true'. The ITU BS.1770 link returns 200. The validate and format checks pass. I found nothing wrong. One small gap: the post does not say which file the -18.7/-38.8 dB side peaks were measured on (the PR body implies the real narration). The one-idea score is 4 because three layers plus a toy number make the LinkedIn text dense; the hook, lesson and closing question are good. Trimming the toy-test sentence from LinkedIn (it stays on the card and in Telegram) would make the idea sharper.",
+      "format": {
+        "linkedin": {
+          "words": 269,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 107,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            269
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "pns_side.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    }
+  }
+}
