@@ -9,10 +9,15 @@ already in the branch wins, so a bot record is never replaced) and copies files 
 (metrics/metrics.csv) from the branch. `push` commits the given files onto the branch (created as an
 orphan the first time) and pushes; on a race it fetches, merges published.json again and retries.
 Readers that want the full record (reports, routines) read published.json from this branch.
+
+git runs without GH_TOKEN in its environment: a session token in the shell would take precedence over the stored
+gh login in the credential helper and make every push fail. In Actions the checkout's own credential is used, so
+nothing changes there. A failed push prints git's error before the retry.
 """
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -31,8 +36,28 @@ def merge_state(base: dict, branch: dict) -> dict:
     return out
 
 
+DROPPED_ENV = ("GH_TOKEN", "GITHUB_TOKEN")
+
+
+def git_env(base: dict | None = None) -> dict:
+    """The environment for git: the caller's, without a token variable that would override the stored login."""
+    env = dict(os.environ if base is None else base)
+    for name in DROPPED_ENV:
+        env.pop(name, None)
+    return env
+
+
 def _git(*args: str, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=cwd or ROOT, check=check, capture_output=True, text=True)
+    proc = subprocess.run(["git", *args], cwd=cwd or ROOT, check=False, capture_output=True, text=True, env=git_env())
+    if check and proc.returncode != 0:
+        raise SystemExit(f"git {args[0]} failed ({proc.returncode}): {_tail(proc.stderr)}")
+    return proc
+
+
+def _tail(text: str, lines: int = 5) -> str:
+    """The last lines of git's stderr, which hold the reason (rejected, 403, no such ref)."""
+    kept = [ln for ln in (text or "").strip().splitlines() if ln.strip()][-lines:]
+    return " | ".join(kept) or "no error text from git"
 
 
 def _branch_file(path: str) -> str | None:
@@ -92,12 +117,13 @@ def push(files: list[str], root: Path | None = None, attempts: int = 3) -> None:
                 _git("-c", "user.name=github-actions[bot]",
                      "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
                      "commit", "--quiet", "-m", "chore: record publish state", cwd=wt)
-                if _git("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt, check=False).returncode == 0:
+                pushed = _git("push", "--quiet", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=wt, check=False)
+                if pushed.returncode == 0:
                     print(f"{BRANCH}: pushed {', '.join(files)}")
                     return
             finally:
                 _git("worktree", "remove", "--force", str(wt), check=False)
-        print(f"{BRANCH}: push rejected (attempt {attempt}), retrying")
+        print(f"{BRANCH}: push rejected (attempt {attempt}): {_tail(pushed.stderr)}", file=sys.stderr)
     raise SystemExit(f"{BRANCH}: could not push after {attempts} attempts")
 
 

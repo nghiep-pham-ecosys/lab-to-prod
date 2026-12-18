@@ -50,3 +50,47 @@ def test_bad_arguments(tmp_path):
     assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "x", "--url", URL, "--at", "2026-11-12T09:00") == 2
     assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "myspace", "--url", URL) == 2
     assert not (tmp_path / "published.json").exists()
+
+
+def _snowflake(iso, epoch_ms):
+    import datetime as dt
+    ms = int(dt.datetime.fromisoformat(iso).timestamp() * 1000)
+    return str((ms - epoch_ms) << 22)
+
+
+def test_x_post_time_comes_from_the_status_id(tmp_path, capsys):
+    sid = _snowflake("2026-11-17T01:30:00+00:00", rm.X_EPOCH_MS)
+    url = f"https://x.com/example/status/{sid}"
+    assert run(tmp_path, "record", "--key", "2026-11-17", "--channel", "x", "--url", url) == 0
+    entry = json.loads((tmp_path / "published.json").read_text())["2026-11-17"]["x"]
+    assert entry["at"] == "2026-11-17T01:30:00+00:00"
+    assert "post time from the id" in capsys.readouterr().out
+
+
+def test_linkedin_post_time_comes_from_the_activity_id(tmp_path):
+    aid = _snowflake("2026-11-18T01:15:00+00:00", 0)
+    url = f"https://www.linkedin.com/feed/update/urn:li:activity:{aid}/"
+    assert run(tmp_path, "record", "--key", "2026-11-18", "--channel", "linkedin", "--url", url) == 0
+    entry = json.loads((tmp_path / "published.json").read_text())["2026-11-18"]["linkedin"]
+    assert entry["at"] == "2026-11-18T01:15:00+00:00"
+
+
+def test_at_far_from_the_id_time_is_refused(tmp_path, capsys):
+    sid = _snowflake("2026-11-17T01:30:00+00:00", rm.X_EPOCH_MS)
+    url = f"https://x.com/example/status/{sid}"
+    # recorded a day later with --at = the time of recording: the mistake this guard stops
+    assert run(tmp_path, "record", "--key", "2026-11-17", "--channel", "x", "--url", url,
+               "--at", "2026-11-18T09:00+07:00") == 2
+    assert "not the post time" in capsys.readouterr().err
+    assert not (tmp_path / "published.json").exists()
+    # an --at within a few minutes of the id time is accepted as given
+    assert run(tmp_path, "record", "--key", "2026-11-17", "--channel", "x", "--url", url,
+               "--at", "2026-11-17T08:32+07:00") == 0
+
+
+def test_time_from_id_ignores_other_channels_and_bad_ids():
+    assert rm.time_from_id("facebook", "https://www.facebook.com/1/posts/2") is None
+    assert rm.time_from_id("x", "https://x.com/example/status/1") is None
+    assert rm.time_from_id("x", "https://example.com/", "abc") is None
+    sid = _snowflake("2026-12-01T00:00:00+00:00", rm.X_EPOCH_MS)
+    assert rm.time_from_id("x", "https://example.com/", sid).isoformat() == "2026-12-01T00:00:00+00:00"

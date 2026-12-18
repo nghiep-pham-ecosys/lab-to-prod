@@ -5,6 +5,11 @@ Usage:
     python tools/validate.py                # whole repo
     python tools/validate.py --check-links  # also require sources and work-ledger PRs to answer HTTP 200
     python tools/validate.py --week 2026-W47
+    python tools/validate.py --base origin/main   # also refuse edits to posts that are already live
+
+A live post (status published, or approved with its post day reached) is never edited: post.md, image.png and the
+Short files stay as they were on the base ref. A correction goes into correction.md in the same folder.
+The run stops at once when Pillow is missing, so a run with the wrong python never reports a false "0 errors".
 
 Exit code 1 when there is at least one error. Warnings never fail the run.
 """
@@ -13,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
+import importlib.util
 import re
 import struct
 import subprocess
@@ -92,7 +98,11 @@ def _rel(p: Path | str) -> str:
 
 def parse_post(path: Path) -> tuple[dict, dict[str, str]]:
     """Return (front matter, {section name: body}) for a post.md file."""
-    text = path.read_text(encoding="utf-8")
+    return parse_post_text(path.read_text(encoding="utf-8"))
+
+
+def parse_post_text(text: str) -> tuple[dict, dict[str, str]]:
+    """Return (front matter, {section name: body}) for the text of a post.md file."""
     if not text.startswith("---\n"):
         raise ValueError("missing front matter (file must start with ---)")
     try:
@@ -626,6 +636,68 @@ def http_status(url: str, timeout: float = 20.0) -> int | str:
         return type(exc).__name__
 
 
+# ---------------------------------------------------------------- live posts
+
+# Files of a post folder that went out to the channels. A live post keeps them as they are.
+LIVE_FILES = ("post.md", "image.png", "short.mp4", "short.srt", "short.json")
+LIVE_FROM = dt.time(8, 0)  # local time; the earliest channel of a post day goes out after this
+_POST_PATH = re.compile(r"^content/(\d{4}-W\d{2})/([^/]+)/([^/]+)$")
+
+
+def is_live(meta: dict, now: dt.datetime) -> bool:
+    """A post is live when it is marked published, or approved and its post day has started."""
+    status = meta.get("status")
+    if status == "published":
+        return True
+    d = meta.get("date")
+    if status != "approved" or not isinstance(d, dt.date):
+        return False
+    return now.astimezone(LOCAL_TZ) >= dt.datetime.combine(d, LIVE_FROM, tzinfo=LOCAL_TZ)
+
+
+def _git_out(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+
+
+def changed_paths(root: Path, base: str) -> list[str] | None:
+    """Paths under content/ that differ from the base ref (tracked changes and new files). None if base is unknown."""
+    if _git_out(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0:
+        return None
+    diff = _git_out(root, "diff", "--name-only", base, "--", "content")
+    new = _git_out(root, "ls-files", "--others", "--exclude-standard", "--", "content")
+    return sorted({ln for ln in (diff.stdout + new.stdout).splitlines() if ln})
+
+
+def check_live_posts(root: Path, base: str, rep: Report, now: dt.datetime | None = None) -> None:
+    """Fail every change to the files of a post that was already live on the base ref."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    paths = changed_paths(root, base)
+    if paths is None:
+        rep.error(base, f"base ref {base!r} not found; fetch it before checking live posts")
+        return
+    seen: dict[str, dict | None] = {}
+    for path in paths:
+        m = _POST_PATH.match(path)
+        if not m or m.group(3) not in LIVE_FILES:
+            continue
+        folder = f"content/{m.group(1)}/{m.group(2)}"
+        if folder not in seen:
+            shown = _git_out(root, "show", f"{base}:{folder}/post.md")
+            try:
+                seen[folder] = parse_post_text(shown.stdout)[0] if shown.returncode == 0 else None
+            except (ValueError, yaml.YAMLError):
+                seen[folder] = None
+        meta = seen[folder]
+        if meta is not None and is_live(meta, now):
+            rep.error(path, f"{m.group(2)} is live since {meta.get('date')}; a live post is not edited. "
+                            "Put the fix in correction.md in the same folder")
+
+
+def missing_modules() -> list[str]:
+    """Packages a full run needs that this python lacks (for example Pillow for the image checks)."""
+    return [name for name, module in (("Pillow", "PIL"),) if importlib.util.find_spec(module) is None]
+
+
 def post_folders(root: Path, week: str | None = None) -> list[Path]:
     out = []
     for wk in sorted((root / "content").glob("[0-9][0-9][0-9][0-9]-W[0-9][0-9]")):
@@ -635,7 +707,8 @@ def post_folders(root: Path, week: str | None = None) -> list[Path]:
     return out
 
 
-def validate(root: Path = ROOT, week: str | None = None, check_links: bool = False) -> Report:
+def validate(root: Path = ROOT, week: str | None = None, check_links: bool = False,
+             base: str | None = None, now: dt.datetime | None = None) -> Report:
     rep = Report()
     cal_path = root / "content" / "calendar.yaml"
     try:
@@ -663,6 +736,8 @@ def validate(root: Path = ROOT, week: str | None = None, check_links: bool = Fal
     for article in article_files(root, week):
         check_article(article, by_date, rep, ledger)
     check_repo_text(root, rep, private_link_re(work))
+    if base:
+        check_live_posts(root, base, rep, now)
     return rep
 
 
@@ -670,9 +745,15 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--week", help="only check post folders of this ISO week, e.g. 2026-W47")
     ap.add_argument("--check-links", action="store_true", help="require every source link to answer HTTP 200")
+    ap.add_argument("--base", help="git ref to compare with: posts that were live there may not change")
     ap.add_argument("--root", type=Path, default=ROOT)
     args = ap.parse_args(argv)
-    rep = validate(args.root, args.week, args.check_links)
+    missing = missing_modules()
+    if missing:
+        print(f"ERROR: {', '.join(missing)} not installed in this python ({sys.executable}). Run: "
+              "uv run --with-requirements tools/requirements.txt python tools/validate.py")
+        return 1
+    rep = validate(args.root, args.week, args.check_links, args.base)
     for w in rep.warnings:
         print(f"warning: {w}")
     for e in rep.errors:

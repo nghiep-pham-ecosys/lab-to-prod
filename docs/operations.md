@@ -39,6 +39,8 @@ So `publish` and `blog` also have early crons at 00:30 and 03:30. Their first jo
 of the same workflow is already waiting, and skips when the wait would be longer than 5.5 h (a job may run at most
 6 h). The fallback crons go at once when they start; `published.json` keeps them from posting twice. A run's
 `wait` step summary says what it decided. If a morning post is still missing at 09:30, run the workflow by hand.
+`tools/post_status.py --fetch` finds such gaps: it checks every channel of the last 7 days' posts against
+`published.json` on the `publish-state` branch and exits 1 on a gap.
 
 ### Applying approved YouTube copy
 

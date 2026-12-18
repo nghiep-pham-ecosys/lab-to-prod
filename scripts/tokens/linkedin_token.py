@@ -9,22 +9,25 @@ the metrics workflow warns you. The issue date is stored as the variable LINKEDI
 """
 import datetime as dt
 
-from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, store_secret
+from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, require_scopes, store_secret
 
 PORT = 8765
+SCOPES = "openid profile w_member_social"
 
 
 def run(repo: str = DEFAULT_REPO, ask=ask, authorize=authorize, http_json=http_json, store=store_secret) -> None:
     client_id = ask("LinkedIn Client ID")
     client_secret = ask("LinkedIn Client Secret (hidden)", secret=True)
     code, redirect = authorize("https://www.linkedin.com/oauth/v2/authorization",
-                               {"response_type": "code", "client_id": client_id, "scope": "openid profile w_member_social"}, PORT)
+                               {"response_type": "code", "client_id": client_id, "scope": SCOPES}, PORT)
     token = http_json("https://www.linkedin.com/oauth/v2/accessToken", {
         "grant_type": "authorization_code", "code": code, "client_id": client_id,
         "client_secret": client_secret, "redirect_uri": redirect})
     access = token.get("access_token")
     if not access:
         raise TokenError("LinkedIn returned no access token")
+    if "scope" in token:
+        require_scopes("LinkedIn", SCOPES, token["scope"])
     me = http_json("https://api.linkedin.com/v2/userinfo", headers={"Authorization": f"Bearer {access}"})
     if not me.get("sub"):
         raise TokenError("LinkedIn returned no member id; is 'Sign In with LinkedIn using OpenID Connect' added to the app?")

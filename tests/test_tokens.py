@@ -16,6 +16,8 @@ import linkedin_token  # noqa: E402
 import simple_secrets  # noqa: E402
 import youtube_token  # noqa: E402
 
+FB_GRANTED = ("me/permissions", {"data": [{"permission": p, "status": "granted"}
+                                         for p in facebook_token.SCOPES.split(",")]})
 SECRETS = {"client-secret-XYZ", "ACCESS-TOKEN-123", "REFRESH-TOKEN-456", "PAGE-TOKEN-789", "USER-LONG-TOKEN", "999:BOT-TOKEN", "DEV-KEY-000"}
 
 
@@ -57,7 +59,7 @@ def test_linkedin_stores_token_urn_and_issue_date_without_printing():
 
 def test_facebook_exchanges_for_a_long_lived_page_token():
     stored, _ = run_flow(facebook_token.run, ["app", "client-secret-XYZ"], [
-        ("oauth/access_token", {"access_token": "USER-LONG-TOKEN"}),
+        ("oauth/access_token", {"access_token": "USER-LONG-TOKEN"}), FB_GRANTED,
         ("me/accounts", {"data": [{"id": "42", "name": "My Page", "access_token": "PAGE-TOKEN-789", "tasks": ["CREATE_CONTENT"]}]})])
     assert stored == {"FB_PAGE_ID": ("42", "secret"), "FB_PAGE_TOKEN": ("PAGE-TOKEN-789", "secret")}
 
@@ -68,6 +70,8 @@ def test_facebook_lists_pages_with_get_not_post():
         calls.append((url.split("?")[0], data))
         if "oauth/access_token" in url:
             return {"access_token": "USER-LONG-TOKEN"}
+        if FB_GRANTED[0] in url:
+            return FB_GRANTED[1]
         return {"data": [{"id": "42", "name": "P", "access_token": "PAGE-TOKEN-789", "tasks": ["CREATE_CONTENT"]}]}
     answers = iter(["app", "client-secret-XYZ"])
     with redirect_stdout(io.StringIO()):
@@ -81,7 +85,7 @@ def test_facebook_lists_pages_with_get_not_post():
 def test_facebook_refuses_a_page_without_content_rights():
     with pytest.raises(common.TokenError):
         run_flow(facebook_token.run, ["app", "client-secret-XYZ"], [
-            ("oauth/access_token", {"access_token": "USER-LONG-TOKEN"}),
+            ("oauth/access_token", {"access_token": "USER-LONG-TOKEN"}), FB_GRANTED,
             ("me/accounts", {"data": [{"id": "42", "name": "P", "access_token": "PAGE-TOKEN-789", "tasks": ["ANALYZE"]}]})])
 
 
@@ -151,3 +155,39 @@ def test_http_json_sends_its_own_user_agent(monkeypatch):
     common.http_json("https://dev.to/api/users/me", headers={"api-key": "k"})
     assert seen["user-agent"].startswith("lab-to-prod-token-scripts/")
     assert seen["api-key"] == "k"
+
+
+def test_facebook_stops_before_storing_when_a_scope_was_not_granted():
+    perms = [{"permission": p, "status": "granted"} for p in facebook_token.SCOPES.split(",")]
+    perms[1]["status"] = "declined"
+    rec = Recorder()
+    answers = iter(["app", "client-secret-XYZ"])
+    def http(url, data=None, headers=None):
+        if "oauth/access_token" in url:
+            return {"access_token": "USER-LONG-TOKEN"}
+        if "me/permissions" in url:
+            return {"data": perms}
+        return {"data": [{"id": "42", "name": "P", "access_token": "PAGE-TOKEN-789", "tasks": ["CREATE_CONTENT"]}]}
+    with pytest.raises(common.TokenError) as exc, redirect_stdout(io.StringIO()):
+        facebook_token.run("o/r", ask=lambda label, secret=False: next(answers), http_json=http, store=rec.store,
+                           authorize=lambda url, params, port, path="/callback": ("c", "http://localhost:8766/callback"))
+    assert "pages_manage_posts" in str(exc.value) and "USER-LONG-TOKEN" not in str(exc.value)
+    assert rec.stored == {}
+
+
+def test_youtube_and_linkedin_stop_when_consent_dropped_a_scope():
+    scope = " ".join(s for s in youtube_token.SCOPES.split() if not s.endswith("yt-analytics.readonly"))
+    with pytest.raises(common.TokenError, match="yt-analytics.readonly"):
+        run_flow(youtube_token.run, ["cid", "client-secret-XYZ"], [
+            ("oauth2.googleapis.com", {"access_token": "ACCESS-TOKEN-123", "refresh_token": "REFRESH-TOKEN-456",
+                                       "scope": scope}),
+            ("channels", {"items": [{"snippet": {"title": "My Channel"}}]})])
+    with pytest.raises(common.TokenError, match="w_member_social"):
+        run_flow(linkedin_token.run, ["cid", "client-secret-XYZ"], [
+            ("accessToken", {"access_token": "ACCESS-TOKEN-123", "expires_in": 5184000, "scope": "openid,profile"}),
+            ("userinfo", {"sub": "AbC9", "name": "N P"})])
+
+
+def test_scope_sets_read_commas_spaces_and_lists():
+    assert common.scope_set("a,b c") == {"a", "b", "c"} == common.scope_set(["a", "b", "c"])
+    common.require_scopes("X", "a b", "b,a,extra")

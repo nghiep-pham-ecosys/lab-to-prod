@@ -66,3 +66,43 @@ def test_push_again_merges_and_never_drops_records(tmp_path, monkeypatch):
     ss.pull()
     merged = json.loads((work / "published.json").read_text())
     assert set(merged) == {"k1", "k2"}
+
+
+def test_git_env_drops_token_variables_and_keeps_the_rest():
+    env = ss.git_env({"GH_TOKEN": "x", "GITHUB_TOKEN": "y", "HOME": "/h", "PATH": "/bin"})
+    assert env == {"HOME": "/h", "PATH": "/bin"}
+
+
+def test_git_runs_without_a_session_gh_token(tmp_path, monkeypatch):
+    work = make_repo(tmp_path)
+    monkeypatch.setattr(ss, "ROOT", work)
+    monkeypatch.setenv("GH_TOKEN", "session-token-example")
+    out = ss._git("-c", "alias.showenv=!env", "showenv").stdout
+    assert "GH_TOKEN=" not in out
+    assert "PATH=" in out
+
+
+def test_failed_push_prints_the_git_error(tmp_path, monkeypatch, capsys):
+    work = make_repo(tmp_path)
+    monkeypatch.setattr(ss, "ROOT", work)
+    git(work, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+    try:
+        ss.push(["published.json"], attempts=1)
+    except SystemExit as exc:
+        assert "could not push" in str(exc)
+    else:
+        raise AssertionError("push to a missing remote must fail")
+    err = capsys.readouterr().err
+    assert "push rejected (attempt 1)" in err
+    assert "missing.git" in err or "fatal" in err.lower()
+
+
+def test_failed_git_command_raises_with_its_error(tmp_path, monkeypatch):
+    work = make_repo(tmp_path)
+    monkeypatch.setattr(ss, "ROOT", work)
+    try:
+        ss._git("show", "no-such-ref:published.json")
+    except SystemExit as exc:
+        assert "git show failed" in str(exc) and "no-such-ref" in str(exc)
+    else:
+        raise AssertionError("a failing git command with check=True must stop")

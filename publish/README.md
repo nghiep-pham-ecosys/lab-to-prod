@@ -59,7 +59,16 @@ time; GitHub may start it hours late, lab-to-prod#32, which is still after the r
 4. A batch that fails (bad manifest, publish time in the past, release not a draft) turns the run red, but the
    batches after it still go up. Fix it, or run it by hand with `publish_at`, or delete its draft.
 
-By hand:
+By hand, dispatch through the helper. It refuses while another `youtube-upload` run is queued or in progress (the
+concurrency group keeps one pending run, so a second dispatch cancels the first) and when the videos uploaded today
+plus the batch pass the daily upload limit (10; restage with tomorrow's times instead). Without `--go` it only prints
+the command; with `--go` it dispatches and watches the run to its end:
+
+```bash
+uv run --with-requirements tools/requirements.txt python -m publish.youtube_dispatch --tag <tag> --live --go
+```
+
+The raw commands it runs:
 
 ```bash
 gh workflow run youtube-upload.yml
@@ -289,6 +298,11 @@ uv run --with-requirements tools/requirements.txt python -m publish.record_manua
 ```
 
 `check` exits 1 when the post is already recorded. `record` refuses a second entry for the same key and channel.
+For X and LinkedIn, `record` takes the post time from the id in the URL (an X status id and a LinkedIn activity id
+hold their creation time), so `--at` can be left out; an `--at` more than 10 minutes from that time is refused.
+
+Each morning, `python tools/post_status.py --fetch` lists every channel of the last 7 days' posts against the record
+on the `publish-state` branch and exits 1 on a gap, with the next step for each one.
 Posts made outside the weekly folders use a stable slug key, for example `notes:en-4-agent-loop`.
 
 ## Guarantees
