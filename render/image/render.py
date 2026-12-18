@@ -33,6 +33,40 @@ M = 88
 SS = brand.SS
 
 
+# Unit symbols that look like plain lower-case words; caps() keeps them as written.
+UNITS = {"ms", "us", "ns", "min", "mm", "cm", "km", "kg", "mg", "mL", "dB", "Hz", "kHz", "MHz", "GHz",
+         "kW", "kWh", "kPa", "kB", "px", "fps", "rpm", "ppm"}
+OPERATORS = {"=", "==", "!=", "<", ">", "<=", ">=", "*", "/", "+", "×", "·", "^", "->", "→", "≈"}
+
+
+def caps(text) -> str:
+    """Label text in capitals, the brand look, without changing symbols.
+
+    Only plain words are upper-cased. A token stays as written when it is a unit or a symbol:
+    anything with a digit or a non-letter other than a hyphen or apostrophe (m/s², m3/s, 1e-300,
+    close()), a word that starts in lower case and has a capital later (dB, dBTP, kHz), a unit
+    from UNITS (ms), a single letter other than "a" (k, s), or a token next to an operator
+    (tau = V / Q). So m/s² never becomes M/S² (read as mega).
+    """
+    tokens = str(text).split(" ")
+    out = []
+    for i, tok in enumerate(tokens):
+        core = tok.strip(",;:!?\"'")
+        if len(core) > 1 and core[0] == "(" and core[-1] == ")":
+            core = core[1:-1]
+        near_op = (i and tokens[i - 1] in OPERATORS) or (i + 1 < len(tokens) and tokens[i + 1] in OPERATORS)
+        word = core.replace("-", "").replace("'", "")   # re-rendered, don't
+        symbol = (
+            not (word.isascii() and word.isalpha())
+            or (core[:1].islower() and any(ch.isupper() for ch in core[1:]))
+            or core in UNITS
+            or (len(core) == 1 and core != "a")
+            or near_op
+        )
+        out.append(tok if core and symbol else tok.upper())
+    return " ".join(out)
+
+
 def load_post(folder: Path) -> dict:
     text = (folder / "post.md").read_text(encoding="utf-8")
     return yaml.safe_load(text.split("---\n", 2)[1]) or {}
@@ -161,7 +195,7 @@ def render(folder: Path, theme_name: str | None = None) -> Path:
         brand.panel(c, [M, y, W - M, y + box_h], t, key)
         vf, vsize, _ = fit(c, stat["value"], o["display"], weight, [230, 200, 170, 140, 110], inner - 100, 1)
         c.text((M + 50, y + box_h * 0.42), str(stat["value"]), vf, t["panel_accent"], anchor="lm")
-        c.text((M + 54, y + box_h * 0.80), str(stat.get("label", "")).upper(), brand.font(o["mono"], 32 * SS, 600),
+        c.text((M + 54, y + box_h * 0.80), caps(stat.get("label", "")), brand.font(o["mono"], 32 * SS, 600),
                t["panel_fg"], anchor="lm", spacing=3)
         y += box_h
         if stat.get("note"):
@@ -176,12 +210,12 @@ def render(folder: Path, theme_name: str | None = None) -> Path:
         row_h = min(120, (body_bottom - y) / len(rows))
         if row_h < 70:
             raise ValueError("too many rows for the table layout")
-        col = M + max(c.width(str(r[0]).upper(), label_f, 2) for r in rows) + 50
+        col = M + max(c.width(caps(r[0]), label_f, 2) for r in rows) + 50
         for i, (label, value) in enumerate(rows):
             cy = y + row_h * (i + 0.5)
             if i:
                 c.line([(M, y + row_h * i), (W - M, y + row_h * i)], t["line"], 2)
-            c.text((M, cy), str(label).upper(), label_f, t["accent"], anchor="lm", spacing=2)
+            c.text((M, cy), caps(label), label_f, t["accent"], anchor="lm", spacing=2)
             vf, _, vl = fit(c, value, o["body"], 500, [40, 36, 32, 28], W - M - col, 2)
             off = -22 if len(vl) == 2 else 0
             for ln in vl:
