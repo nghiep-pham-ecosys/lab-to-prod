@@ -104,6 +104,7 @@ scripts/tokens/                  local scripts that fetch tokens and store them 
 docs/setup.md                    the author's one-time manual steps (Vietnamese)
 .claude/commands/draft-week.md   /draft-week: the weekly drafting run
 .claude/skills/                  write-post, write-blog, fact-check, render-image, render-short, judge, weekly-report
+tools/post_status.py             morning check: every channel of the last 7 days' posts has a record
 tools/judge_file.py              writes content/<week>/judge.json from the judging subagent's scores
 metrics/report.py                tables for the weekly report
 reports/                         one report per week
@@ -137,10 +138,12 @@ of every video, before committing them. A red `validate` check blocks the merge.
   `feat|fix|chore|docs|refactor|test|ci: description`. The `pr-title` check enforces the title.
 - The weekly content pull request is titled
   `feat: content for week YYYY-WNN` (capital W: `automerge` reads the week from it) and contains only that week's folders.
-- Do not edit a post whose `status` is `published`, except to add a correction note.
+- Do not edit a live post (status `published`, or `approved` once its post day has started), except to add a
+  correction note (`correction.md` in its folder). `validate.py --base` fails the pull request otherwise.
 - **Manual posts are recorded too.** Before posting by hand (Chrome, Typefully, phone), run
   `python -m publish.record_manual check --key KEY --channel CHANNEL` and open the live profile to confirm the
   post is not already there. Right after posting, run `record` with the live URL. A report or draft list reads
-  `published.json` before it calls anything "waiting for approval".
+  `published.json` before it calls anything "waiting for approval"; `tools/post_status.py` lists the gaps.
+- Dispatch `youtube-upload` by hand only through `python -m publish.youtube_dispatch`, one run at a time.
 - When a rule here turns out to be wrong, propose the change in the weekly report; the author
   decides.

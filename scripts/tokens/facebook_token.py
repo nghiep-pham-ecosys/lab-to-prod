@@ -6,12 +6,13 @@
 Flow: Facebook Login in the browser -> short-lived user token -> long-lived user token ->
 Page token. A Page token made from a long-lived user token has no expiry date.
 Before running: in the Meta app, Use cases -> Manage everything on your Page -> Customize, add the
-permissions in SCOPES ("Invalid Scopes" otherwise). Apps in development mode accept the
+permissions in SCOPES ("Invalid Scopes" otherwise). The script checks /me/permissions and stops before storing
+anything when a scope was not granted. Apps in development mode accept the
 http://localhost:8766/callback redirect without listing it.
 """
 import urllib.parse
 
-from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, store_secret
+from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, require_scopes, store_secret
 
 PORT = 8766
 GRAPH = "https://graph.facebook.com/v27.0"
@@ -30,6 +31,9 @@ def run(repo: str = DEFAULT_REPO, ask=ask, authorize=authorize, http_json=http_j
     user_token = long_lived.get("access_token")
     if not user_token:
         raise TokenError("Facebook returned no long-lived token")
+    granted_query = urllib.parse.urlencode({"access_token": user_token})
+    perms = http_json(f"{GRAPH}/me/permissions?{granted_query}").get("data", [])
+    require_scopes("Facebook", SCOPES, [p.get("permission", "") for p in perms if p.get("status") == "granted"])
     # GET with a query string: http_json POSTs whenever it gets a form, and POST /me/accounts means
     # "create a Page" (Graph answers "(#100) The parameter name is required").
     query = urllib.parse.urlencode({"access_token": user_token, "fields": "id,name,access_token,tasks"})

@@ -11,6 +11,7 @@ from __future__ import annotations
 import getpass
 import http.server
 import json
+import re
 import secrets as pysecrets
 import subprocess
 import sys
@@ -96,6 +97,25 @@ def authorize(auth_url: str, params: dict, port: int, path: str = "/callback") -
     print(f"  {url}")
     webbrowser.open(url)
     return wait_for_code(port, state, path), redirect
+
+
+def scope_set(value) -> set[str]:
+    """Scopes from a string (comma or space separated) or a list."""
+    if isinstance(value, (list, tuple, set)):
+        return {str(v).strip() for v in value if str(v).strip()}
+    return {part for part in re.split(r"[,\s]+", str(value or "")) if part}
+
+
+def require_scopes(platform: str, requested, granted) -> None:
+    """Stop before anything is stored when the platform granted fewer scopes than the script asked for.
+
+    New-style developer apps (Meta use cases, Google granular consent) can hand back a token without some of the
+    requested permissions; every call that needs them then fails later, far from the cause.
+    """
+    missing = sorted(scope_set(requested) - scope_set(granted))
+    if missing:
+        raise TokenError(f"{platform} did not grant: {', '.join(missing)}. Add them to the app's permissions "
+                         "(use case or consent screen), tick them in the sign-in dialog, and run again; nothing was stored")
 
 
 def store_secret(name: str, value: str, repo: str = DEFAULT_REPO, kind: str = "secret", run=subprocess.run) -> None:

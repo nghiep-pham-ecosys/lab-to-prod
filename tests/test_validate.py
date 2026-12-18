@@ -377,3 +377,133 @@ def test_article_from_w48_carries_the_calendar_work(repo):
 def test_article_before_w48_needs_no_work(repo):
     write_article(repo, dt.date(2026, 11, 21))
     assert errors(repo) == []
+
+
+# ---------------------------------------------------------------- workspace names and the banned list
+
+def test_workspace_names_pass_the_public_banned_list():
+    """The org, user and repo names of this workspace must never match a hashed term.
+
+    A short single token hashed alone (a word that the org name also contains) failed every org URL once
+    (lab-to-prod#10). Hash a full name as a bigram instead. Only the public hash list is read here; the
+    assertion reports a count, never the matching word.
+    """
+    hashes = set(yaml.safe_load((ROOT / "tools" / "banned_terms.yaml").read_text())["token_sha256"])
+    repos = v.load_work(ROOT).get("repos") or {}
+    names = [*(repos.get("public") or []), *(repos.get("private") or [])]
+    assert "lab-to-prod" in names
+    site = yaml.safe_load((ROOT / "publish" / "config.yaml").read_text())["site_url"]
+    lines = [v.ORG, site, "pqnghiep1354", "Nghiep Pham", "Nghiep Pham · Lab to Prod",
+             *(f"https://github.com/{v.ORG}/{name}" for name in names)]
+    hits = v.find_banned("\n".join(lines), [], hashes)
+    count = len(set(hits))
+    assert count == 0, f"{count} workspace name token(s) match the public banned list; hash a full name or bigram"
+
+
+def test_workspace_name_check_catches_a_short_token(tmp_path):
+    """The check above would fail if a single token from the org name were hashed alone."""
+    token = v.ORG.split("-")[-1]
+    hashes = {hashlib.sha256(token.encode()).hexdigest()}
+    assert v.find_banned(f"https://github.com/{v.ORG}/lab-to-prod", [], hashes)
+    bigram = {hashlib.sha256(b"acme widgets").hexdigest()}
+    assert not v.find_banned(f"https://github.com/{v.ORG}/lab-to-prod", [], bigram)
+
+
+# ---------------------------------------------------------------- live posts
+
+def git_repo(path):
+    import subprocess
+    def g(*args):
+        return subprocess.run(["git", *args], cwd=path, check=True, capture_output=True, text=True).stdout
+    g("init", "--quiet", "-b", "main")
+    g("config", "user.email", "t@example.com")
+    g("config", "user.name", "t")
+    g("add", ".")
+    g("commit", "--quiet", "-m", "base")
+    return g
+
+
+AFTER = dt.datetime(2026, 11, 21, 9, 0, tzinfo=v.LOCAL_TZ)
+BEFORE = dt.datetime(2026, 11, 19, 9, 0, tzinfo=v.LOCAL_TZ)
+
+
+def test_is_live_by_status_and_post_day():
+    d = dt.date(2026, 11, 20)
+    assert v.is_live({"status": "published", "date": d}, BEFORE)
+    assert v.is_live({"status": "approved", "date": d}, AFTER)
+    assert not v.is_live({"status": "approved", "date": d}, BEFORE)
+    assert not v.is_live({"status": "draft", "date": d}, AFTER)
+    assert not v.is_live({"status": "approved", "date": d}, dt.datetime(2026, 11, 20, 7, 59, tzinfo=v.LOCAL_TZ))
+    assert v.is_live({"status": "approved", "date": d}, dt.datetime(2026, 11, 20, 8, 0, tzinfo=v.LOCAL_TZ))
+
+
+def test_editing_a_live_post_fails(repo):
+    folder = add_post(repo)
+    git_repo(repo)
+    (folder / "post.md").write_text(post_text(telegram="a quiet fix"))
+    Image.new("RGB", (1200, 1200), "white").save(folder / "image.png")
+    errs = v.validate(repo, base="HEAD", now=AFTER).errors
+    assert any("post.md" in e and "is live since 2026-11-20" in e for e in errs)
+    assert any("image.png" in e and "correction.md" in e for e in errs)
+
+
+def test_a_live_post_takes_a_correction_note(repo):
+    folder = add_post(repo)
+    git_repo(repo)
+    (folder / "correction.md").write_text("# Correction\n\nThe post said 9; it is 10.\n")
+    assert v.validate(repo, base="HEAD", now=AFTER).errors == []
+
+
+def test_a_post_before_its_day_and_a_new_post_may_change(repo):
+    folder = add_post(repo)
+    git_repo(repo)
+    (folder / "post.md").write_text(post_text(telegram="still a draft day"))
+    assert v.validate(repo, base="HEAD", now=BEFORE).errors == []
+    other = add_post(repo, name="2026-11-16-dsa-p2", date=dt.date(2026, 11, 16), series="dsa-in-java", part=2,
+                     sources=[], short_publish_at="2026-11-17T19:00:00+07:00")
+    errs = v.validate(repo, base="HEAD", now=AFTER).errors
+    assert not any(str(other.name) in e and "is live" in e for e in errs)
+
+
+def test_unknown_base_ref_fails(repo):
+    add_post(repo)
+    git_repo(repo)
+    errs = v.validate(repo, base="origin/no-such-branch", now=AFTER).errors
+    assert any("not found" in e for e in errs)
+
+
+def test_missing_pillow_stops_the_run_at_once(repo, monkeypatch, capsys):
+    real = v.importlib.util.find_spec
+    monkeypatch.setattr(v.importlib.util, "find_spec", lambda name, *a: None if name == "PIL" else real(name, *a))
+    assert v.main(["--root", str(repo), "--week", "2026-W99"]) == 1
+    assert "Pillow not installed" in capsys.readouterr().out
+
+
+def test_edit_before_the_post_day_warns_about_scheduled_copies(repo):
+    folder = add_post(repo)
+    git_repo(repo)
+    (folder / "post.md").write_text(post_text(telegram="a fix before the day"))
+    rep = v.validate(repo, base="HEAD", now=BEFORE)
+    assert rep.errors == []
+    assert any("facebook" in w and "reschedule it by hand" in w for w in rep.warnings)
+
+
+def test_a_branch_behind_main_is_compared_with_the_merge_base(repo):
+    folder = add_post(repo)
+    g = git_repo(repo)
+    g("branch", "lane")
+    # main moves on: the post gets a pre-day fix there
+    (folder / "post.md").write_text(post_text(telegram="fixed on main before the day"))
+    g("commit", "--quiet", "-am", "main fix")
+    g("checkout", "--quiet", "lane")
+    # the lane has not touched the post; against main's tip it would look edited
+    assert v.validate(repo, base="main", now=AFTER).errors == []
+    # an edit on the lane itself is still caught
+    (folder / "post.md").write_text(post_text(telegram="a quiet edit on the lane"))
+    assert any("is live since" in e for e in v.validate(repo, base="main", now=AFTER).errors)
+
+
+def test_help_names_the_merge_base(capsys):
+    with pytest.raises(SystemExit):
+        v.main(["--help"])
+    assert "merge base" in capsys.readouterr().out

@@ -12,7 +12,7 @@ import base64
 import hashlib
 import secrets as pysecrets
 
-from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, store_secret
+from _common import DEFAULT_REPO, TokenError, ask, authorize, http_json, main_guard, require_scopes, store_secret
 
 PORT = 8767
 SCOPES = " ".join(f"https://www.googleapis.com/auth/{s}" for s in ("youtube.upload", "youtube.force-ssl", "yt-analytics.readonly"))
@@ -29,6 +29,8 @@ def run(repo: str = DEFAULT_REPO, ask=ask, authorize=authorize, http_json=http_j
     token = http_json("https://oauth2.googleapis.com/token", {
         "client_id": client_id, "client_secret": client_secret, "code": code, "code_verifier": verifier,
         "grant_type": "authorization_code", "redirect_uri": redirect})
+    if "scope" in token:   # granular consent: the user may untick a scope
+        require_scopes("Google", SCOPES, token["scope"])
     refresh = token.get("refresh_token")
     if not refresh:
         raise TokenError("Google returned no refresh token; remove the app's access at myaccount.google.com/permissions and run again")
