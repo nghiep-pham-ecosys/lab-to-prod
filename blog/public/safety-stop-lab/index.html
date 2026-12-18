@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Safety-stop lab 3D</title>
-<meta name="description" content="A browser simulation of a safety stop on a small two-wheel cart: sensor rate, latency, braking, watchdog, QoS, odometry drift and noise. Plain JavaScript and three.js, not ROS.">
+<title>Stopping-distance lab 3D</title>
+<meta name="description" content="A browser simulation of how far a small two-wheel cart travels after its distance sensor sees a wall. Change speed, min_gap, sensor rate, latency and braking, then compare the gap left with d_stop = v·t_react + v²/(2a). Plain JavaScript and three.js, not ROS.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="canonical" href="https://nghiep-pham-ecosys.github.io/lab-to-prod/safety-stop-lab/">
-<meta property="og:title" content="Safety-stop lab 3D">
-<meta property="og:description" content="A browser simulation of a safety stop on a small two-wheel cart: sensor rate, latency, braking, watchdog, QoS, odometry drift and noise. Plain JavaScript and three.js, not ROS.">
+<meta property="og:title" content="Stopping-distance lab 3D">
+<meta property="og:description" content="A browser simulation of how far a small two-wheel cart travels after its distance sensor sees a wall. Change speed, min_gap, sensor rate, latency and braking, then compare the gap left with d_stop = v·t_react + v²/(2a). Plain JavaScript and three.js, not ROS.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nghiep-pham-ecosys.github.io/lab-to-prod/safety-stop-lab/">
 <meta property="og:image" content="https://nghiep-pham-ecosys.github.io/lab-to-prod/og/default.png">
@@ -23,10 +23,8 @@
   --primary: light-dark(#1d6a51, #5cc19b);
   --primary-ink: light-dark(#ffffff, #0b1913);
   --primary-soft: light-dark(#dcebe3, #1f3a2f);
-  --support: light-dark(#9c6d33, #d4a965);
   --accent: light-dark(#d0460c, #ff7b33);
-  --accent-soft: light-dark(#fbe1d3, #47240f);
-  --odom: light-dark(#2f62a8, #7eaae8);
+  --formula: light-dark(#2f62a8, #7eaae8);
   --floor: light-dark(#e3dccb, #2a2d26);
   --wall: light-dark(#b7aa8f, #5a5e50);
   --table: light-dark(#d9d1bf, #1e211b);
@@ -89,22 +87,19 @@ button, select{
 }
 button:hover{ border-color: var(--primary); }
 button.primary{ background: var(--primary); color: var(--primary-ink); border-color: var(--primary); font-weight: 650; }
-button.warn{ background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 650; }
 button[aria-pressed="true"]{ background: var(--primary-soft); border-color: var(--primary); }
 :focus-visible{ outline: 3px solid var(--focus); outline-offset: 2px; }
-.panel{ min-width: 0; overflow-y: auto; overflow-x: hidden; background: var(--surface); padding: .5rem .8rem 1rem; }
-.tabs{ display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; margin-bottom: .45rem; }
-.tabs button{ padding: 0 .2rem; font-size: .78rem; line-height: 1.1; border-radius: 6px 6px 2px 2px; }
-.tabs button .n{ display: block; font-weight: 800; color: var(--primary); }
-.tabs button[aria-selected="true"]{ background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
-.tabs button[aria-selected="true"] .n{ color: var(--primary-ink); }
-.labhead h2{ margin: .1rem 0 .1rem; font-size: 1.02rem; }
-.labhead p{ margin: 0 0 .45rem; color: var(--muted); font-size: .86rem; }
+.panel{ min-width: 0; overflow-y: auto; overflow-x: hidden; background: var(--surface); padding: .6rem .8rem 1rem; }
+.labhead h2{ margin: .1rem 0 .15rem; font-size: 1.05rem; }
+.labhead p{ margin: 0 0 .35rem; color: var(--muted); font-size: .86rem; }
+.labhead .eq{
+  margin: 0 0 .45rem; padding: .35rem .55rem; border-left: 3px solid var(--formula); border-radius: 0 6px 6px 0;
+  background: var(--surface2); color: var(--ink); font: 600 .84rem/1.4 ui-monospace, Menlo, Consolas, monospace;
+}
 .ctl{ display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 5.2rem; align-items: center; gap: .5rem; min-height: 44px; }
 .ctl label{ font-size: .86rem; }
-.ctl output, .ctl .val{ font: 600 .86rem/1 ui-monospace, Menlo, Consolas, monospace; text-align: right; }
+.ctl output{ font: 600 .86rem/1 ui-monospace, Menlo, Consolas, monospace; text-align: right; }
 .ctl input[type=range]{ width: 100%; height: 44px; margin: 0; accent-color: var(--primary); background: transparent; }
-.ctl select{ width: 100%; }
 .ctl.chk{ grid-template-columns: minmax(0, 1fr); }
 .ctl.chk label{ display: flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
 .ctl.chk input{ width: 22px; height: 22px; accent-color: var(--primary); margin: 0; }
@@ -118,20 +113,16 @@ button[aria-pressed="true"]{ background: var(--primary-soft); border-color: var(
 .readout dd{ margin: 0; font: 600 .84rem/1.3 ui-monospace, Menlo, Consolas, monospace; text-align: right; }
 .readout .bad dd{ color: var(--accent); }
 .readout .good dd{ color: var(--primary); }
-.readout .wide{ grid-column: 1 / -1; }
-pre.term{ margin: .3rem 0; padding: .45rem .6rem; border-radius: 6px; background: #161915; color: #d8e6d6; font-size: .74rem; line-height: 1.4; overflow-x: auto; white-space: pre; }
-pre.term .w{ color: #ffb37a; }
 .note{ font-size: .8rem; color: var(--muted); margin: .3rem 0; }
 .foot{ font-size: .75rem; color: var(--muted); margin-top: .6rem; border-top: 1px solid var(--line); padding-top: .4rem; }
 @media (max-width: 860px){
   .layout{ grid-template-columns: minmax(0, 1fr); height: auto; }
   .stage{ height: 48vh; min-height: 300px; border-right: 0; border-bottom: 1px solid var(--line); }
   .panel{ overflow: visible; }
-  .tabs{ grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 480px){
   .ctl{ grid-template-columns: minmax(0, 1fr) 5rem; }
-  .ctl input[type=range], .ctl select{ grid-column: 1 / -1; grid-row: 2; }
+  .ctl input[type=range]{ grid-column: 1 / -1; grid-row: 2; }
   .readout{ grid-template-columns: minmax(0, 1fr); }
   .caption{ font-size: .85rem; bottom: 100px; }
   .result{ font-size: .9rem; }
@@ -143,8 +134,8 @@ pre.term .w{ color: #ffb37a; }
 <header class="top">
   <div class="brand">
     <span class="mark" aria-hidden="true"></span>
-    <h1>Safety-stop lab <span>3D</span></h1>
-    <span class="sub">browser simulation · ROS 2 ideas, not ROS · two-wheel cart in a 5.0 × 3.4 m room</span>
+    <h1>Stopping-distance lab <span>3D</span></h1>
+    <span class="sub">browser simulation · ROS 2 names, not ROS · two-wheel cart in a 6.0 × 4.0 m room</span>
   </div>
   <span class="badge">SIMULATION</span>
 </header>
@@ -158,12 +149,15 @@ pre.term .w{ color: #ffb37a; }
       <button type="button" data-view="room">Whole room</button>
       <button type="button" data-view="follow">Follow cart</button>
       <button type="button" data-view="top">Top view</button>
-      <button type="button" id="scanBtn" aria-pressed="false">360° scan rays</button>
     </div>
   </section>
-  <section class="panel" aria-label="Lab controls">
-    <div class="tabs" role="tablist" aria-label="Choose a lab" id="tabs"></div>
-    <div id="labBody" role="tabpanel"></div>
+  <section class="panel" aria-label="Controls and results">
+    <div class="labhead">
+      <h2>Stopping distance</h2>
+      <p>The cart drives straight at the wall. stop_guard stops it when /range &lt; min_gap. Read the gap that is left, and compare it with the worst-case formula.</p>
+      <p class="eq">d_stop = v·t_react + v²/(2a)<br>t_react = T + L + 5 ms</p>
+    </div>
+    <div id="controls"></div>
     <div class="btnrow">
       <button type="button" class="primary" id="runBtn">▶ Run again</button>
       <button type="button" id="pauseBtn" aria-pressed="false">Pause</button>
@@ -174,32 +168,33 @@ pre.term .w{ color: #ffb37a; }
         </select>
       </label>
     </div>
-    <div class="chartbox"><canvas id="chart" aria-label="Chart for this lab" role="img"></canvas></div>
+    <div class="chartbox"><canvas id="chart" aria-label="Chart: cart speed against the gap to the wall" role="img"></canvas></div>
     <dl id="readout" class="readout"></dl>
-    <div id="extra"></div>
-    <p class="foot">A toy model in the browser: plain JavaScript and three.js. It is not ROS and not Gazebo. The names stop_guard, /range and /cmd_vel only mirror a typical ROS 2 set-up. Physics runs in fixed 1 ms steps. The sensor is sampled at its rate and each reading waits in a latency queue. Noise comes from a seeded random generator, so a rerun gives the same result. Cart (generic values): wheel radius 0.04 m, wheel base 0.20 m (distance between the two drive wheels), body 0.24 × 0.17 m, distance sensor 0.12 m ahead of the centre at the front of the body, range 0.05–2.5 m. Braking is a constant deceleration a; there is no tyre or motor model.</p>
+    <p class="note">The blue dashed line on the chart marks where the worst-case formula says the cart would stop. The braking you assume decides the answer: try other values of a.</p>
+    <p class="foot">A toy model in the browser: plain JavaScript and three.js. It is not ROS and not Gazebo. The names stop_guard, /range and /cmd_vel only mirror a typical ROS 2 set-up. Physics runs in fixed 1 ms steps. The sensor takes a reading every T = 1/rate and each reading waits in a latency queue for L. The time of the first sample comes from a seeded random generator, so a rerun gives the same result. Cart (generic values): wheel radius 0.04 m, wheel base 0.20 m (distance between the two drive wheels), body 0.24 × 0.17 m, distance sensor 0.12 m ahead of the centre at the front of the body, range 0.05–2.5 m. Braking is a constant deceleration a; there is no tyre or motor model.</p>
   </section>
 </main>
 <script src="three.min.js"></script>
 <script>
 {
 // ============================================================ constants
-const ROOM = { w: 5.0, h: 3.4 };
+const ROOM = { w: 6.0, h: 4.0 };
 const CART = { r: 0.04, b: 0.20, front: 0.12, rear: 0.12, halfW: 0.085, sensorX: 0.12 };   // generic toy robot, m
 const DT = 0.001;                 // physics step, s
 const CALLBACK = 0.005;           // stop_guard callback time, s
 const TELEOP_HZ = 10;             // teleop publish rate
-const TOF = { minR: 0.05, maxR: 2.5, outOfRange: Infinity };
+const TELEOP_START = 0.3;         // first teleop command, s
+const A_ACC = 1.0;                // acceleration limit of the motors, m/s²
+const TOF = { minR: 0.05, maxR: 2.5 };
+const SEED = 7;
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const fmt = (x, d = 2) => (x == null || !isFinite(x)) ? '—' : x.toFixed(d).replace(/^-(0\.0*)$/, '$1');
 const tick = (t) => String(parseFloat(t.toFixed(2)));
 const cm = (m, d = 1) => fmt(m * 100, d) + ' cm';
 
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function gauss(rng) { let u = 0; while (u === 0) u = rng(); const v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 function rayToWalls(px, py, th) {
   const c = Math.cos(th), s = Math.sin(th); let d = Infinity;
@@ -218,310 +213,112 @@ function bodyInside(x, y, yaw) {
 }
 const xForGap = (g) => ROOM.w - CART.front - g;
 
-// ============================================================ labs
-// Example set-ups for the stopping lab.
+// ============================================================ controls and example set-ups
+const DEFAULTS = { v: 0.7, sd: 0.45, rate: 25, latency: 15, a: 1.0, twoWay: false };
+const CONTROLS = [
+  { k: 'v', type: 'range', label: 'Cart speed v', min: 0.1, max: 1.2, step: 0.05, unit: 'm/s', d: 2 },
+  { k: 'sd', type: 'range', label: 'min_gap', min: 0.1, max: 1.0, step: 0.05, unit: 'm', d: 2 },
+  { k: 'rate', type: 'range', label: 'Sensor rate', min: 2, max: 60, step: 1, unit: 'Hz', d: 0 },
+  { k: 'latency', type: 'range', label: 'Latency L', min: 0, max: 200, step: 5, unit: 'ms', d: 0 },
+  { k: 'a', type: 'range', label: 'Braking a', min: 0.3, max: 2.0, step: 0.05, unit: 'm/s²', d: 2 },
+  { k: 'twoWay', type: 'check', label: 'The stop command /cmd_vel also crosses the link (adds L once more)' },
+];
 const EXAMPLES = [
-  { label: '0.3 m/s · 0.25 m', p: { v: 0.3, sd: 0.25, rate: 30, latency: 20 } },
-  { label: '0.6 · 0.25', p: { v: 0.6, sd: 0.25, rate: 30, latency: 20 } },
-  { label: '0.6 · 0.40', p: { v: 0.6, sd: 0.40, rate: 30, latency: 20 } },
-  { label: '0.9 · 0.60', p: { v: 0.9, sd: 0.60, rate: 30, latency: 20 } },
+  { label: '0.3 m/s · 0.25 m', p: { v: 0.3, sd: 0.25, rate: 25, latency: 15 } },
+  { label: '0.6 · 0.25', p: { v: 0.6, sd: 0.25, rate: 25, latency: 15 } },
+  { label: '0.6 · 0.40', p: { v: 0.6, sd: 0.40, rate: 25, latency: 15 } },
+  { label: '0.9 · 0.60', p: { v: 0.9, sd: 0.60, rate: 25, latency: 15 } },
   { label: '0.9 · 0.60 · 10 Hz + 100 ms', p: { v: 0.9, sd: 0.60, rate: 10, latency: 100 } },
 ];
-const LABS = {
-  rate: {
-    tab: 'Rate', title: 'Lab 1 · Rate and data age',
-    goal: 'Every reading is already old when stop_guard uses it. The orange ring on the floor shows where the sensor was when the reading in use was taken.',
-    defaults: { rate: 30, latency: 20, v: 0.3 },
-    controls: [
-      { k: 'rate', type: 'range', label: 'ToF rate', min: 2, max: 60, step: 1, unit: 'Hz', d: 0 },
-      { k: 'latency', type: 'range', label: 'Latency L', min: 0, max: 200, step: 5, unit: 'ms', d: 0 },
-      { k: 'v', type: 'range', label: 'Cart speed', min: 0.1, max: 0.9, step: 0.05, unit: 'm/s', d: 2, restart: true },
-    ],
-  },
-  watchdog: {
-    tab: 'Watchdog', title: 'Lab 2 · Watchdog on the cart',
-    goal: 'The laptop freezes at the chosen gap. Teleop and stop_guard die with it. Only a watchdog in the cart\'s own firmware can still stop the cart.',
-    defaults: { v: 0.4, wd: true, timeout: 0.5, lossGap: 0.60, a: 1.0 },
-    controls: [
-      { k: 'wd', type: 'check', label: 'Watchdog in the cart firmware' },
-      { k: 'timeout', type: 'range', label: 'Watchdog timeout t_wd', min: 0.05, max: 2.0, step: 0.05, unit: 's', d: 2 },
-      { k: 'v', type: 'range', label: 'Cart speed', min: 0.1, max: 0.9, step: 0.05, unit: 'm/s', d: 2 },
-      { k: 'lossGap', type: 'range', label: 'Gap when laptop freezes', min: 0.2, max: 1.2, step: 0.05, unit: 'm', d: 2 },
-      { k: 'a', type: 'range', label: 'Braking a', min: 0.3, max: 2.0, step: 0.05, unit: 'm/s²', d: 2 },
-    ],
-    buttons: [{ id: 'lose', label: 'Lose teleop now', cls: 'warn' }],
-  },
-  qos: {
-    tab: 'QoS', title: 'Lab 3 · QoS mismatch makes safety "deaf"',
-    goal: 'Pick the reliability on each side of /range and the kind of safety node. Watch whether /range reaches stop_guard, and what the cart does.',
-    defaults: { pub: 'best_effort', sub: 'reliable', node: 'good', timeout: 0.5, v: 0.3 },
-    controls: [
-      { k: 'pub', type: 'select', label: 'Publisher /range', options: [['best_effort', 'best_effort'], ['reliable', 'reliable']] },
-      { k: 'sub', type: 'select', label: 'Subscriber stop_guard', options: [['best_effort', 'best_effort'], ['reliable', 'reliable']] },
-      { k: 'node', type: 'select', label: 'Safety node', options: [['good', 'checks for missing input'], ['bad', 'no missing-input check']] },
-      { k: 'timeout', type: 'range', label: 'range_timeout', min: 0.05, max: 1.0, step: 0.05, unit: 's', d: 2 },
-      { k: 'v', type: 'range', label: 'Cart speed', min: 0.1, max: 0.9, step: 0.05, unit: 'm/s', d: 2 },
-    ],
-  },
-  stop: {
-    tab: 'Stopping', title: 'Lab 4 · Stopping distance',
-    goal: 'The cart drives straight at the wall. stop_guard stops it when /range < min_gap. Read the gap that is left, and compare it with d_stop = v·t_react + v²/(2a).',
-    defaults: { v: 0.6, sd: 0.40, rate: 30, latency: 20, a: 1.0, twoWay: false },
-    controls: [
-      { k: 'v', type: 'range', label: 'Cart speed v', min: 0.1, max: 1.2, step: 0.05, unit: 'm/s', d: 2 },
-      { k: 'sd', type: 'range', label: 'min_gap', min: 0.1, max: 1.0, step: 0.05, unit: 'm', d: 2 },
-      { k: 'rate', type: 'range', label: 'ToF rate', min: 2, max: 60, step: 1, unit: 'Hz', d: 0 },
-      { k: 'latency', type: 'range', label: 'Latency L', min: 0, max: 200, step: 5, unit: 'ms', d: 0 },
-      { k: 'a', type: 'range', label: 'Braking a', min: 0.3, max: 2.0, step: 0.05, unit: 'm/s²', d: 2 },
-      { k: 'twoWay', type: 'check', label: 'The stop command /cmd_vel also crosses the link (adds L once more)' },
-    ],
-    presets: EXAMPLES,
-  },
-  drift: {
-    tab: 'Odometry', title: 'Lab 5 · Odometry drift',
-    goal: 'The left wheel slips: the encoder counts every turn, but the floor moves only (100 − slip) % of it. The cart drives a square by odometry. The blue ghost is the odometry estimate; the solid cart is the real one.',
-    defaults: { slip: 3, heading: 'encoder', side: 1.0, v: 0.2 },
-    controls: [
-      { k: 'slip', type: 'range', label: 'Left wheel slip', min: 0, max: 15, step: 0.5, unit: '%', d: 1 },
-      { k: 'heading', type: 'select', label: 'Odometry heading from', options: [['encoder', 'encoders (2 wheels)'], ['gyro', 'gyro (IMU)']] },
-      { k: 'side', type: 'range', label: 'Square side', min: 0.5, max: 1.4, step: 0.1, unit: 'm', d: 1 },
-      { k: 'v', type: 'range', label: 'Speed', min: 0.1, max: 0.5, step: 0.05, unit: 'm/s', d: 2 },
-    ],
-  },
-  noise: {
-    tab: 'Noise', title: 'Lab 6 · Sensor noise',
-    goal: 'The cart stands still at distance d from the wall. Each reading = d + bias + noise, with an occasional short glitch. A reading below min_gap makes stop_guard stop for nothing.',
-    defaults: { sigma: 0.015, bias: 0, glitch: 0, d: 0.40, sd: 0.30, filter: 'none' },
-    controls: [
-      { k: 'sigma', type: 'range', label: 'Noise σ', min: 0, max: 0.06, step: 0.002, unit: 'm', d: 3 },
-      { k: 'bias', type: 'range', label: 'Bias b', min: -0.03, max: 0.03, step: 0.002, unit: 'm', d: 3 },
-      { k: 'glitch', type: 'range', label: 'Glitch rate', min: 0, max: 10, step: 0.5, unit: '%', d: 1 },
-      { k: 'd', type: 'range', label: 'True distance d', min: 0.2, max: 0.8, step: 0.01, unit: 'm', d: 2, restart: true },
-      { k: 'sd', type: 'range', label: 'min_gap', min: 0.1, max: 0.6, step: 0.01, unit: 'm', d: 2 },
-      { k: 'filter', type: 'select', label: 'Filter in safety', options: [['none', 'none'], ['median3', 'median of 3'], ['two', '2 readings in a row']] },
-    ],
-  },
-};
-const LAB_KEYS = Object.keys(LABS);
 
 // ============================================================ app state
-let state = {
-  lab: 'stop',
-  params: Object.fromEntries(LAB_KEYS.map(k => [k, { ...LABS[k].defaults }])),
-  cam: { theta: -0.5, phi: 0.95, radius: 5.4, target: [2.5, 1.7], mode: 'room' },
-  scan: false,
+const state = {
+  params: { ...DEFAULTS },
+  cam: { theta: -0.55, phi: 0.9, radius: 2.6, target: [ROOM.w - 0.9, ROOM.h / 2], mode: 'free' },
   speed: 1,
-  seed: 7,
 };
 
 // ============================================================ simulation
-function buildCfg(lab, p) {
-  const c = {
-    start: { x: xForGap(1.2), y: 1.7, yaw: 0 },
-    teleop: { mode: 'forward', v: 0.3, startAt: 0.3 },
-    tof: { rate: 30, latency: 0.02, sigma: 0, bias: 0, glitch: 0 },
-    cmdLatency: 0,
-    safety: { enabled: true, sd: 0.30, inputTimeout: null, compatible: true, filter: 'none', pub: 'best_effort', sub: 'best_effort' },
-    cart: { aBrake: 1.0, aAcc: 1.0, watchdog: true, wdTimeout: 0.5, slipL: 0 },
-    heading: 'encoder', freezeAtGap: null, hold: false, square: null,
-  };
-  if (lab === 'rate') {
-    c.teleop.v = p.v; c.tof.rate = p.rate; c.tof.latency = p.latency / 1000;
-    c.start.x = xForGap(1.3 + p.v * p.v / 2);
-  } else if (lab === 'watchdog') {
-    c.teleop.v = p.v; c.cart.watchdog = p.wd; c.cart.wdTimeout = p.timeout; c.cart.aBrake = p.a;
-    c.safety.enabled = false; c.freezeAtGap = p.lossGap;
-    c.start.x = xForGap(Math.min(4.3, p.lossGap + 0.6 + p.v * p.v / 2));
-  } else if (lab === 'qos') {
-    c.teleop.v = p.v; c.safety.pub = p.pub; c.safety.sub = p.sub;
-    c.safety.compatible = !(p.pub === 'best_effort' && p.sub === 'reliable');
-    c.safety.inputTimeout = p.node === 'good' ? p.timeout : null;
-    c.start.x = xForGap(1.5);
-  } else if (lab === 'stop') {
-    c.teleop.v = p.v; c.safety.sd = p.sd; c.tof.rate = p.rate; c.tof.latency = p.latency / 1000;
-    c.cart.aBrake = p.a; c.cmdLatency = p.twoWay ? p.latency / 1000 : 0;
-    c.start.x = xForGap(Math.min(4.3, p.sd + 0.45 + p.v * p.v / 2));
-  } else if (lab === 'drift') {
-    c.teleop.mode = 'square'; c.teleop.v = p.v; c.cart.slipL = p.slip / 100; c.heading = p.heading;
-    c.safety.enabled = false; c.square = { side: p.side };
-    c.start = { x: 2.0, y: 1.25, yaw: 0 };
-  } else if (lab === 'noise') {
-    c.teleop.mode = 'idle'; c.hold = true; c.tof.sigma = p.sigma; c.tof.bias = p.bias; c.tof.glitch = p.glitch / 100;
-    c.safety.sd = p.sd; c.safety.filter = p.filter; c.start.x = xForGap(p.d);
-  }
-  return c;
-}
-
 let cfg = null, S = null;
 
-function newSim(lab, p, seed) {
-  cfg = buildCfg(lab, p);
-  const rng = mulberry32(seed * 9973 + LAB_KEYS.indexOf(lab) * 131 + 1);
+function newSim(p) {
+  cfg = {
+    v: p.v, sd: p.sd, rate: p.rate, latency: p.latency / 1000, aBrake: p.a,
+    cmdLatency: p.twoWay ? p.latency / 1000 : 0,
+    start: { x: xForGap(Math.min(ROOM.w - 0.7, p.sd + 0.45 + p.v * p.v / 2)), y: ROOM.h / 2, yaw: 0 },
+  };
+  const rng = mulberry32(SEED * 9973 + 394);   // fixed seed: only the time of the first sensor sample is random
   const st = cfg.start;
   S = {
-    lab, t: 0, rng,
-    x: st.x, y: st.y, yaw: st.yaw, ox: st.x, oy: st.y, oyaw: st.yaw,
-    v: 0, w: 0, vT: 0, wT: 0, phiL: 0, phiR: 0,
-    tofNext: 0.05 + rng() / cfg.tof.rate, tofQ: [], samples: [], lastRaw: null, lastRawT: -1,
-    proc: [], rxCount: 0, dropCount: 0, lastRx: null, lastRxMeasT: null, lastRxMeasPos: null, lastRxT: null,
-    lastValidT: 0, win: [], below: 0, stopping: false, reason: '', stopEvents: 0, falseStops: 0,
-    teleNext: cfg.teleop.startAt, teleCmd: { v: 0, w: 0 }, sq: null,
-    down: [], cartCmd: { v: 0, w: 0 }, lastCmdT: 0, wdTripped: false, wdTripT: null,
-    frozen: false, freezeT: null, freezeGap: null,
+    t: 0, x: st.x, y: st.y, yaw: st.yaw, v: 0, phi: 0,
+    tofNext: 0.05 + rng() / cfg.rate, tofQ: [], proc: [], lastRaw: null,
+    stopping: false, stopTrigger: null,
+    teleNext: TELEOP_START, down: [], cartCmd: 0,
     moved: false, crashed: false, crashT: null, crashV: 0, stopped: false, stopT: null, stopGap: null,
-    hist: [], histNext: 0, trailT: [[st.x, st.y]], trailO: [[st.x, st.y]], done: false, maxV: 0,
-    stopTrigger: null,
+    hist: [], histNext: 0, trail: [[st.x, st.y]], done: false, idle: false, maxV: 0,
   };
-  if (cfg.square) S.sq = { seg: 0, phase: 'drive', sx: st.x, sy: st.y, yaw0: st.yaw, done: false };
-  trailsDirty = true;
+  trailDirty = true;
 }
 
 function gapNow() { return sensorRange(S.x, S.y, S.yaw); }
 
-function gatePublish(cmd) {           // stop_guard sits between teleop and the cart (like twist_mux)
-  if (S.frozen) return;
-  const out = (cfg.safety.enabled && S.stopping) ? { v: 0, w: 0 } : cmd;
-  S.down.push({ tArr: S.t + cfg.cmdLatency, v: out.v, w: out.w });
-}
+// stop_guard sits between teleop and the cart (like twist_mux): while it is stopping it forwards 0
+function gatePublish(v) { S.down.push({ tArr: S.t + cfg.cmdLatency, v: S.stopping ? 0 : v }); }
 
-function setStopping(on, reason) {
+function setStopping(on) {
   if (on && !S.stopping) {
-    S.stopping = true; S.reason = reason; S.stopEvents++;
-    if (S.stopTrigger == null && reason === 'obstacle') S.stopTrigger = { t: S.t, gap: gapNow() };
-    if (cfg.hold && reason === 'obstacle' && gapNow() >= cfg.safety.sd) S.falseStops++;
-    gatePublish({ v: 0, w: 0 });
-  } else if (!on && S.stopping) {
-    S.stopping = false; S.reason = '';
-  }
-}
-
-function teleopTick() {
-  const m = cfg.teleop.mode;
-  if (m === 'forward') { S.teleCmd = { v: cfg.teleop.v, w: 0 }; }
-  else if (m === 'idle') { S.teleCmd = { v: 0, w: 0 }; }
-  else if (m === 'square') {
-    const q = S.sq, side = cfg.square.side, vmax = cfg.teleop.v;
-    if (q.done) { S.teleCmd = { v: 0, w: 0 }; }
-    else {
-      const targetYaw = q.yaw0 + q.seg * Math.PI / 2;
-      if (q.phase === 'drive') {
-        const dist = Math.hypot(S.ox - q.sx, S.oy - q.sy), rem = side - dist;
-        if (rem <= 0.002) { q.phase = 'turn'; S.teleCmd = { v: 0, w: 0 }; }
-        else S.teleCmd = { v: clamp(1.4 * rem, 0.03, vmax), w: clamp(3 * wrap(targetYaw - S.oyaw), -0.5, 0.5) };
-      } else {
-        if (Math.abs(S.v) > 0.003) { S.teleCmd = { v: 0, w: 0 }; }
-        else {
-          const err = wrap(targetYaw + Math.PI / 2 - S.oyaw);
-          if (Math.abs(err) < 0.004) {
-            S.teleCmd = { v: 0, w: 0 };
-            if (Math.abs(S.w) < 0.005) {
-              q.seg++; q.phase = 'drive'; q.sx = S.ox; q.sy = S.oy;
-              if (q.seg >= 4) { q.done = true; }
-            }
-          } else S.teleCmd = { v: 0, w: Math.sign(err) * clamp(2.5 * Math.abs(err), 0.04, 0.9) };
-        }
-      }
-    }
-  }
-  gatePublish(S.teleCmd);
+    S.stopping = true;
+    if (S.stopTrigger == null) S.stopTrigger = { t: S.t, gap: gapNow() };
+    gatePublish(0);
+  } else if (!on) S.stopping = false;
 }
 
 function physicsStep() {
   const t = S.t, c = cfg;
-  // laptop freeze (watchdog lab)
-  if (!S.frozen && c.freezeAtGap != null && S.moved && gapNow() <= c.freezeAtGap) freezeLaptop();
-  // teleop (on the laptop)
-  const teleRate = c.teleop.mode === 'square' ? 50 : TELEOP_HZ;
-  if (!S.frozen && t >= S.teleNext) { teleopTick(); S.teleNext += 1 / teleRate; }
-  // ToF sampling on the cart
+  // teleop node: drive forward at v
+  if (t >= S.teleNext) { gatePublish(c.v); S.teleNext += 1 / TELEOP_HZ; }
+  // distance sensor on the cart
   if (t >= S.tofNext) {
     const rTrue = sensorRange(S.x, S.y, S.yaw);
-    let r;
-    if (c.tof.glitch > 0 && S.rng() < c.tof.glitch) r = TOF.minR + 0.02 + S.rng() * 0.2;
-    else r = rTrue + c.tof.bias + c.tof.sigma * gauss(S.rng);
-    if (rTrue > TOF.maxR) r = TOF.outOfRange;
-    r = Math.max(0, r);
-    const s = { tMeas: t, tArr: t + c.tof.latency, r, x: S.x, y: S.y, yaw: S.yaw, rTrue };
-    S.tofQ.push(s); S.samples.push(s); if (S.samples.length > 900) S.samples.shift();
-    S.lastRaw = r; S.lastRawT = t;
-    S.tofNext += 1 / c.tof.rate;
+    const r = rTrue > TOF.maxR ? Infinity : rTrue;
+    S.tofQ.push({ tArr: t + c.latency, r });
+    S.lastRaw = r;
+    S.tofNext += 1 / c.rate;
   }
-  // /range delivery over DDS
-  while (S.tofQ.length && S.tofQ[0].tArr <= t) {
-    const m = S.tofQ.shift();
-    if (c.safety.enabled && !S.frozen && c.safety.compatible) { m.delivered = true; S.proc.push({ tProc: t + CALLBACK, m }); }
-    else S.dropCount++;
-  }
-  // stop_guard callback
+  // /range arrives after the latency L, stop_guard handles it after its callback time
+  while (S.tofQ.length && S.tofQ[0].tArr <= t) S.proc.push({ tProc: t + CALLBACK, r: S.tofQ.shift().r });
   while (S.proc.length && S.proc[0].tProc <= t) {
-    const m = S.proc.shift().m;
-    S.rxCount++; S.lastRxT = t; S.lastRx = m.r; S.lastRxMeasT = m.tMeas; S.lastRxMeasPos = [m.x, m.y, m.yaw];
-    let val = m.r;
-    if (c.safety.filter === 'median3') { S.win.push(m.r); if (S.win.length > 3) S.win.shift(); const w = [...S.win].sort((a, b) => a - b); val = w[Math.floor(w.length / 2)]; }
-    const valid = val >= TOF.minR && val <= TOF.maxR;
-    if (valid) {
-      S.lastValidT = t;
-      if (val < c.safety.sd) {
-        S.below++;
-        if (c.safety.filter !== 'two' || S.below >= 2) setStopping(true, 'obstacle');
-      } else { S.below = 0; setStopping(false); }
-    }
+    const r = S.proc.shift().r;
+    if (r >= TOF.minR && r <= TOF.maxR) setStopping(r < c.sd);
   }
-  // stop_guard timer (50 Hz): missing input
-  if (c.safety.enabled && !S.frozen && c.safety.inputTimeout != null && Math.round(t * 1000) % 20 === 0) {
-    if (t - S.lastValidT > c.safety.inputTimeout) setStopping(true, 'timeout');
-  }
-  // downlink to the cart
-  while (S.down.length && S.down[0].tArr <= t) { const m = S.down.shift(); S.cartCmd = { v: m.v, w: m.w }; S.lastCmdT = t; }
-  // firmware: watchdog + motors
-  let tv = S.cartCmd.v, tw = S.cartCmd.w;
-  if (c.cart.watchdog && t - S.lastCmdT > c.cart.wdTimeout) {
-    if (!S.wdTripped && (Math.abs(S.v) > 1e-3 || Math.abs(S.cartCmd.v) > 1e-6)) { S.wdTripped = true; S.wdTripT = t; }
-    tv = 0; tw = 0;
-  }
-  if (c.hold || S.crashed) { tv = 0; tw = 0; }
+  // /cmd_vel reaches the cart
+  while (S.down.length && S.down[0].tArr <= t) S.cartCmd = S.down.shift().v;
+  // motors: constant acceleration up, constant deceleration a down
+  const tv = S.crashed ? 0 : S.cartCmd;
   const slowing = Math.abs(tv) < Math.abs(S.v) || tv * S.v < 0;
-  const lim = (slowing ? c.cart.aBrake : c.cart.aAcc) * DT;
+  const lim = (slowing ? c.aBrake : A_ACC) * DT;
   S.v += clamp(tv - S.v, -lim, lim);
-  S.w += clamp(tw - S.w, -6 * DT, 6 * DT);
-  if (c.hold || S.crashed) { S.v = 0; S.w = 0; }
-  // wheels and kinematics
-  const vl = S.v - S.w * CART.b / 2, vr = S.v + S.w * CART.b / 2;
-  const vlG = vl * (1 - c.cart.slipL);
-  const vT = (vlG + vr) / 2, wT = (vr - vlG) / CART.b;
-  S.phiL += vl / CART.r * DT; S.phiR += vr / CART.r * DT;
-  const ym = S.yaw + wT * DT / 2;
-  const nx = S.x + vT * Math.cos(ym) * DT, ny = S.y + vT * Math.sin(ym) * DT, nyaw = wrap(S.yaw + wT * DT);
-  if (!bodyInside(nx, ny, nyaw)) {
+  if (S.crashed) S.v = 0;
+  S.phi += S.v / CART.r * DT;
+  const nx = S.x + S.v * Math.cos(S.yaw) * DT, ny = S.y + S.v * Math.sin(S.yaw) * DT;
+  if (!bodyInside(nx, ny, S.yaw)) {
     if (!S.crashed) { S.crashed = true; S.crashT = t; S.crashV = Math.abs(S.v); }
-    S.v = 0; S.w = 0; S.vT = 0; S.wT = 0;
-  } else { S.x = nx; S.y = ny; S.yaw = nyaw; S.vT = vT; S.wT = wT; }
-  // odometry
-  const vO = (vl + vr) / 2, wO = c.heading === 'gyro' ? (S.crashed ? 0 : wT) : (vr - vl) / CART.b;
-  const om = S.oyaw + wO * DT / 2;
-  S.ox += vO * Math.cos(om) * DT; S.oy += vO * Math.sin(om) * DT; S.oyaw = wrap(S.oyaw + wO * DT);
+    S.v = 0;
+  } else { S.x = nx; S.y = ny; }
   // events
   if (Math.abs(S.v) > 0.01) S.moved = true;
   S.maxV = Math.max(S.maxV, Math.abs(S.v));
-  if (S.moved && !S.stopped && !S.crashed && Math.abs(S.v) < 1e-6 && Math.abs(S.w) < 1e-6 && (c.teleop.mode !== 'square' || S.sq.done)) {
-    S.stopped = true; S.stopT = t; S.stopGap = gapNow();
-  }
+  if (S.moved && !S.stopped && !S.crashed && Math.abs(S.v) < 1e-6) { S.stopped = true; S.stopT = t; S.stopGap = gapNow(); }
   if (S.crashed || S.stopped) S.done = true;
   // history 50 Hz
   if (t >= S.histNext) {
     S.histNext += 0.02;
-    const age = S.lastRxMeasT == null ? null : t - S.lastRxMeasT;
-    S.hist.push({ t, v: S.v, gap: gapNow(), err: Math.hypot(S.x - S.ox, S.y - S.oy), age, stop: S.stopping });
+    S.hist.push({ t, v: S.v, gap: gapNow() });
     if (S.hist.length > 6000) S.hist.shift();
-    const lt = S.trailT[S.trailT.length - 1];
-    if (Math.hypot(S.x - lt[0], S.y - lt[1]) > 0.01) { S.trailT.push([S.x, S.y]); S.trailO.push([S.ox, S.oy]); trailsDirty = true; if (S.trailT.length > 3900) { S.trailT.shift(); S.trailO.shift(); } }
+    const lt = S.trail[S.trail.length - 1];
+    if (Math.hypot(S.x - lt[0], S.y - lt[1]) > 0.01) { S.trail.push([S.x, S.y]); trailDirty = true; if (S.trail.length > 3900) S.trail.shift(); }
   }
   S.t = Math.round((t + DT) * 1e6) / 1e6;
-}
-
-function freezeLaptop() {
-  if (S.frozen) return;
-  S.frozen = true; S.freezeT = S.t; S.freezeGap = gapNow(); S.freezeV = S.v;
 }
 
 function advance(seconds) {
@@ -529,11 +326,11 @@ function advance(seconds) {
   for (let i = 0; i < n; i++) {
     physicsStep();
     // after a result, keep running 1.5 s then idle
-    if (S.done && S.t - (S.crashT ?? S.stopT ?? S.t) > 1.5 && cfg.teleop.mode !== 'idle') { S.idle = true; break; }
+    if (S.done && S.t - (S.crashT ?? S.stopT) > 1.5) { S.idle = true; break; }
   }
 }
 
-// worst-case formula, used only for the chart marker and the test API
+// worst-case formula, used for the readouts, the chart marker and the test API
 function stopFormula(p) {
   const T = 1 / p.rate, L = p.latency / 1000;
   const tr = T + L + CALLBACK + (p.twoWay ? L : 0);
@@ -545,7 +342,7 @@ function stopFormula(p) {
 const C = {};    // resolved colours
 const probe = document.createElement('span'); probe.style.display = 'none'; document.body.appendChild(probe);
 function resolveColours() {
-  for (const k of ['bg', 'surface', 'ink', 'muted', 'line', 'primary', 'support', 'accent', 'odom', 'floor', 'wall', 'table', 'surface2']) {
+  for (const k of ['bg', 'surface', 'surface2', 'ink', 'muted', 'line', 'primary', 'accent', 'formula', 'floor', 'wall', 'table']) {
     probe.style.color = `var(--${k})`; C[k] = getComputedStyle(probe).color;
   }
 }
@@ -553,31 +350,25 @@ resolveColours();
 
 const hasThree = typeof THREE !== 'undefined';
 let renderer = null, scene3 = null, camera = null, G = {};
-let trailsDirty = true;
+let trailDirty = true;
 const sceneEl = $('scene');
 
 function toV(x, y, z) { return new THREE.Vector3(x, z, -y); }
-
-function makeLineGeom(n) {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  g.setDrawRange(0, 0); return g;
-}
 
 function initThree() {
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   } catch (e) { renderer = null; }
-  if (!renderer) { sceneEl.innerHTML = '<div class="nogl">This browser cannot open WebGL. The labs, charts and numbers on the right still work.</div>'; return; }
+  if (!renderer) { sceneEl.innerHTML = '<div class="nogl">This browser cannot open WebGL. The controls, chart and numbers on the right still work.</div>'; return; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   sceneEl.appendChild(renderer.domElement);
   scene3 = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1.6, 0.02, 60);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x666655, 0.55); scene3.add(hemi);
+  scene3.add(new THREE.HemisphereLight(0xffffff, 0x666655, 0.55));
   const dir = new THREE.DirectionalLight(0xffffff, 0.45); dir.position.set(2, 6, 3); scene3.add(dir);
   G.mats = {};
   const M = (k, opts = {}) => (G.mats[k] = new THREE.MeshLambertMaterial(opts));
-  // workbench and floor
+  // ground plane
   const table = new THREE.Mesh(new THREE.PlaneGeometry(14, 11), M('table'));
   table.rotation.x = -Math.PI / 2; table.position.set(ROOM.w / 2, -0.012, -ROOM.h / 2); scene3.add(table);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.w, ROOM.h), M('floor'));
@@ -608,49 +399,28 @@ function initThree() {
   const ze = new THREE.BufferGeometry(); ze.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.5], 3));
   G.zoneEdge = new THREE.Line(ze, G.mats.zoneEdge); scene3.add(G.zoneEdge);
   // cart
-  G.cart = makeCart(false); scene3.add(G.cart.group);
-  G.ghost = makeCart(true); scene3.add(G.ghost.group);
+  G.cart = makeCart(); scene3.add(G.cart.group);
   // beam + hit dot
   G.mats.beam = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9 });
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
   G.beam = new THREE.Line(bg, G.mats.beam); G.beam.frustumCulled = false; scene3.add(G.beam);
   G.mats.dot = new THREE.MeshBasicMaterial();
   G.dot = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 8), G.mats.dot); scene3.add(G.dot);
-  // ToF cone (25 deg, narrow)
+  // sensor cone (18 deg, narrow)
   G.mats.cone = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.10, depthWrite: false, side: THREE.DoubleSide });
   G.cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 20, 1, true), G.mats.cone); scene3.add(G.cone);
-  // scan rays
-  G.mats.scan = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45 });
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(72 * 3), 3));
-  G.scan = new THREE.LineSegments(sg, G.mats.scan); G.scan.frustumCulled = false; scene3.add(G.scan);
-  // trails
-  G.mats.trailT = new THREE.LineBasicMaterial(); G.mats.trailO = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.9 });
-  G.trailT = new THREE.Line(makeLineGeom(4000), G.mats.trailT); G.trailT.frustumCulled = false; scene3.add(G.trailT);
-  G.trailO = new THREE.Line(makeLineGeom(4000), G.mats.trailO); G.trailO.frustumCulled = false; scene3.add(G.trailO);
-  // measured-position ring (rate lab) + sample ticks
-  G.mats.ring = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
-  G.ring = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.07, 32), G.mats.ring); G.ring.rotation.x = -Math.PI / 2; scene3.add(G.ring);
-  G.mats.ticks = new THREE.PointsMaterial({ size: 0.025, sizeAttenuation: true });
-  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(200 * 3), 3)); tg.setDrawRange(0, 0);
-  G.ticks = new THREE.Points(tg, G.mats.ticks); G.ticks.frustumCulled = false; scene3.add(G.ticks);
+  // trail
+  G.mats.trail = new THREE.LineBasicMaterial();
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(4000 * 3), 3)); tg.setDrawRange(0, 0);
+  G.trail = new THREE.Line(tg, G.mats.trail); G.trail.frustumCulled = false; scene3.add(G.trail);
   applyThemeTo3D();
   new ResizeObserver(resize3D).observe(sceneEl); resize3D();
   setupOrbit();
 }
 
-function makeCart(ghost) {
+function makeCart() {
   const group = new THREE.Group();
   const out = { group, wheels: [] };
-  if (ghost) {
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
-    const edge = new THREE.LineBasicMaterial();
-    const box = new THREE.BoxGeometry(CART.front + CART.rear, 0.05, 2 * CART.halfW);
-    const m = new THREE.Mesh(box, mat); m.position.set(0, 0.06, 0); group.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(box), edge); e.position.copy(m.position); group.add(e);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 3), mat); nose.rotation.z = -Math.PI / 2; nose.position.set(CART.front + 0.03, 0.06, 0); group.add(nose);
-    out.mat = mat; out.edge = edge;
-    return out;
-  }
   const body = new THREE.MeshLambertMaterial(), dark = new THREE.MeshLambertMaterial({ color: 0x2b2b28 }), hub = new THREE.MeshLambertMaterial({ color: 0xd8d3c6 });
   const tofMat = new THREE.MeshLambertMaterial();
   const b = new THREE.Mesh(new THREE.BoxGeometry(CART.front + CART.rear, 0.035, 2 * CART.halfW), body); b.position.set(0, 0.06, 0); group.add(b);
@@ -663,7 +433,6 @@ function makeCart(ghost) {
   }
   const caster = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), dark); caster.position.set(-(CART.rear - 0.025), 0.016, 0); group.add(caster);
   const tof = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.03), tofMat); tof.position.set(CART.sensorX + 0.004, 0.06, 0); group.add(tof);
-  const lidar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 20), dark); lidar.position.set(0, 0.107, 0); group.add(lidar);
   out.body = body; out.tof = tofMat;
   return out;
 }
@@ -676,36 +445,31 @@ function applyThemeTo3D() {
   G.mats.gridMinor.color = col('muted'); G.mats.gridMajor.color = col('muted');
   G.mats.zone.color = col('accent'); G.mats.zoneEdge.color = col('accent');
   G.cart.body.color = col('primary'); G.cart.tof.color = col('accent');
-  G.ghost.mat.color = col('odom'); G.ghost.edge.color = col('odom');
-  G.mats.beam.color = col('primary'); G.mats.cone.color = col('primary');
-  G.mats.scan.color = col('support'); G.mats.trailT.color = col('primary'); G.mats.trailO.color = col('odom');
-  G.mats.ring.color = col('accent'); G.mats.ticks.color = col('support');
+  G.mats.beam.color = col('primary'); G.mats.cone.color = col('primary'); G.mats.trail.color = col('primary');
 }
 
 function resize3D() {
   if (!renderer) return;
   const w = sceneEl.clientWidth || 1, h = sceneEl.clientHeight || 1;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-  drawAll();
+  draw3D();
 }
 
 // ---------- orbit camera (own code: drag to rotate, right/shift-drag to pan, wheel/pinch to zoom)
-function camApply(pose) {
-  if (!camera) return;
+function camApply() {
   const cs = state.cam;
-  let tx = cs.target[0], ty = cs.target[1];
-  if (cs.mode === 'follow' && pose) { tx = pose.x; ty = pose.y; cs.target = [tx, ty]; }
-  const tgt = toV(tx, ty, 0.05);
+  if (cs.mode === 'follow') cs.target = [S.x, S.y];
+  const tgt = toV(cs.target[0], cs.target[1], 0.05);
   const r = cs.radius, ph = clamp(cs.phi, 0.02, 1.5);
   camera.position.set(tgt.x + r * Math.sin(ph) * Math.sin(cs.theta), tgt.y + r * Math.cos(ph), tgt.z + r * Math.sin(ph) * Math.cos(cs.theta));
   camera.lookAt(tgt);
 }
 function setView(name) {
   const cs = state.cam;
-  if (name === 'room') Object.assign(cs, { theta: -0.5, phi: 0.95, radius: 5.4, target: [2.5, 1.7], mode: 'room' });
-  else if (name === 'top') Object.assign(cs, { theta: 0, phi: 0.03, radius: 6.6, target: [2.5, 1.7], mode: 'top' });
+  if (name === 'room') Object.assign(cs, { theta: -0.5, phi: 0.95, radius: 6.4, target: [ROOM.w / 2, ROOM.h / 2], mode: 'room' });
+  else if (name === 'top') Object.assign(cs, { theta: 0, phi: 0.03, radius: 7.8, target: [ROOM.w / 2, ROOM.h / 2], mode: 'top' });
   else if (name === 'follow') Object.assign(cs, { theta: -0.75, phi: 1.0, radius: 1.5, mode: 'follow' });
-  drawAll();
+  draw3D();
 }
 function setupOrbit() {
   const pts = new Map(); let last = null, pinch = null;
@@ -719,7 +483,7 @@ function setupOrbit() {
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (pinch) cs.radius = clamp(cs.radius * pinch / d, 0.4, 12);
-      pinch = d; drawAll(); return;
+      pinch = d; draw3D(); return;
     }
     const dx = e.clientX - last.x, dy = e.clientY - last.y; last.x = e.clientX; last.y = e.clientY;
     if (last.pan) {
@@ -727,176 +491,92 @@ function setupOrbit() {
       const k = cs.radius * 0.0016, c = Math.cos(cs.theta), s = Math.sin(cs.theta);
       cs.target = [clamp(cs.target[0] + (-c * dx - s * dy) * k, -1, ROOM.w + 1), clamp(cs.target[1] + (-s * dx + c * dy) * k, -1, ROOM.h + 1)];
     } else { cs.theta -= dx * 0.008; cs.phi = clamp(cs.phi - dy * 0.006, 0.03, 1.5); if (cs.mode !== 'follow') cs.mode = 'free'; }
-    drawAll();
+    draw3D();
   });
   const up = (e) => { pts.delete(e.pointerId); pinch = null; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  el.addEventListener('wheel', (e) => { e.preventDefault(); state.cam.radius = clamp(state.cam.radius * Math.exp(e.deltaY * 0.0012), 0.4, 12); drawAll(); }, { passive: false });
+  el.addEventListener('wheel', (e) => { e.preventDefault(); state.cam.radius = clamp(state.cam.radius * Math.exp(e.deltaY * 0.0012), 0.4, 12); draw3D(); }, { passive: false });
   sceneEl.addEventListener('keydown', (e) => {
     const cs = state.cam; let used = true;
     if (e.key === 'ArrowLeft') cs.theta += 0.08; else if (e.key === 'ArrowRight') cs.theta -= 0.08;
     else if (e.key === 'ArrowUp') cs.phi = clamp(cs.phi - 0.06, 0.03, 1.5); else if (e.key === 'ArrowDown') cs.phi = clamp(cs.phi + 0.06, 0.03, 1.5);
     else if (e.key === '+' || e.key === '=') cs.radius = clamp(cs.radius * 0.9, 0.4, 12); else if (e.key === '-') cs.radius = clamp(cs.radius * 1.1, 0.4, 12);
     else used = false;
-    if (used) { e.preventDefault(); drawAll(); }
+    if (used) { e.preventDefault(); draw3D(); }
   });
-}
-
-function setLine(geom, pts, z) {
-  const a = geom.attributes.position.array; const n = Math.min(pts.length, a.length / 3);
-  for (let i = 0; i < n; i++) { a[i * 3] = pts[i][0]; a[i * 3 + 1] = z; a[i * 3 + 2] = -pts[i][1]; }
-  geom.attributes.position.needsUpdate = true; geom.setDrawRange(0, n);
-}
-
-function placeCart(obj, x, y, yaw) { obj.group.position.copy(toV(x, y, 0)); obj.group.rotation.y = yaw; }
-
-// pose source for drawing
-function viewModel() {
-  return { x: S.x, y: S.y, yaw: S.yaw, ox: S.ox, oy: S.oy, oyaw: S.oyaw, raw: S.lastRaw, sd: cfg.safety.sd, stopping: cfg.safety.enabled && S.stopping, scan: null, phiL: S.phiL, phiR: S.phiR, ghost: S.lab === 'drift', zone: ['rate', 'qos', 'stop', 'noise'].includes(S.lab) };
 }
 
 function draw3D() {
   if (!renderer || !S) return;
-  const vm = viewModel();
-  if (vm.x == null) return;
-  placeCart(G.cart, vm.x, vm.y, vm.yaw);
-  G.cart.wheels[0].rotation.z = -vm.phiL; G.cart.wheels[1].rotation.z = -vm.phiR;
-  G.cart.body.color.set(vm.stopping ? C.accent : C.primary);
-  G.ghost.group.visible = !!vm.ghost && vm.ox != null;
-  if (G.ghost.group.visible) placeCart(G.ghost, vm.ox, vm.oy, vm.oyaw);
-  // ToF beam: true ray (faint line) and a dot at the reported reading
-  const cy = Math.cos(vm.yaw), sy0 = Math.sin(vm.yaw);
-  const sx = vm.x + CART.sensorX * cy, sy = vm.y + CART.sensorX * sy0;
-  const rTrue = rayToWalls(sx, sy, vm.yaw);
-  const show = vm.raw != null && isFinite(vm.raw) && vm.raw <= TOF.maxR;
-  const rr = show ? vm.raw : Math.min(rTrue, TOF.maxR);
+  G.cart.group.position.copy(toV(S.x, S.y, 0)); G.cart.group.rotation.y = S.yaw;
+  G.cart.wheels[0].rotation.z = -S.phi; G.cart.wheels[1].rotation.z = -S.phi;
+  G.cart.body.color.set(S.stopping ? C.accent : C.primary);
+  // sensor beam: true ray (faint cone) and a dot at the reported reading
+  const cy = Math.cos(S.yaw), sy0 = Math.sin(S.yaw);
+  const sx = S.x + CART.sensorX * cy, sy = S.y + CART.sensorX * sy0;
+  const rTrue = rayToWalls(sx, sy, S.yaw);
+  const show = S.lastRaw != null && S.lastRaw <= TOF.maxR;
+  const rr = show ? S.lastRaw : Math.min(rTrue, TOF.maxR);
   const a = G.beam.geometry.attributes.position.array, p0 = toV(sx, sy, 0.06), p1 = toV(sx + rr * cy, sy + rr * sy0, 0.06);
   a[0] = p0.x; a[1] = p0.y; a[2] = p0.z; a[3] = p1.x; a[4] = p1.y; a[5] = p1.z; G.beam.geometry.attributes.position.needsUpdate = true;
-  const alert = show && vm.raw < vm.sd;
+  const alert = show && S.lastRaw < cfg.sd;
   G.mats.beam.color.set(alert ? C.accent : C.primary); G.mats.dot.color.set(alert ? C.accent : C.primary);
   G.dot.visible = show; G.dot.position.copy(p1);
-  // cone along the beam
-  const coneLen = Math.min(rTrue, 1.0), half = 0.22;   // 25 deg FoV -> half angle 0.22 rad
+  const coneLen = Math.min(rTrue, 1.0), half = 9 * Math.PI / 180;   // 18 deg field of view -> half angle 9 deg
   G.cone.scale.set(coneLen * Math.tan(half), coneLen, coneLen * Math.tan(half));
   G.cone.position.copy(toV(sx + coneLen / 2 * cy, sy + coneLen / 2 * sy0, 0.06));
-  G.cone.rotation.set(0, vm.yaw, Math.PI / 2);
+  G.cone.rotation.set(0, S.yaw, Math.PI / 2);
   G.mats.cone.color.set(alert ? C.accent : C.primary);
-  // stop zone: min_gap long, ahead of the cart along its heading, ending at what the sensor sees
-  G.zone.visible = G.zoneEdge.visible = vm.zone;
-  if (vm.zone) {
-    const hx = sx + rTrue * cy, hy = sy + rTrue * sy0;          // where the beam meets the wall
-    const len = Math.min(vm.sd, rTrue + CART.sensorX + CART.rear + 0.5);
-    G.zone.scale.set(len, 0.7, 1);
-    G.zone.rotation.set(-Math.PI / 2, 0, vm.yaw);
-    G.zone.position.copy(toV(hx - len / 2 * cy, hy - len / 2 * sy0, 0.002));
-    G.zoneEdge.position.copy(toV(hx - len * cy, hy - len * sy0, 0.003));
-    G.zoneEdge.rotation.set(0, vm.yaw, 0); G.zoneEdge.scale.set(1, 1, 0.7);
+  // stop zone: min_gap long, ahead of the cart along its heading, ending where the beam meets the wall
+  const hx = sx + rTrue * cy, hy = sy + rTrue * sy0;
+  const len = Math.min(cfg.sd, rTrue + CART.sensorX + CART.rear + 0.5);
+  G.zone.scale.set(len, 0.7, 1);
+  G.zone.rotation.set(-Math.PI / 2, 0, S.yaw);
+  G.zone.position.copy(toV(hx - len / 2 * cy, hy - len / 2 * sy0, 0.002));
+  G.zoneEdge.position.copy(toV(hx - len * cy, hy - len * sy0, 0.003));
+  G.zoneEdge.rotation.set(0, S.yaw, 0); G.zoneEdge.scale.set(1, 1, 0.7);
+  // trail
+  if (trailDirty) {
+    const arr = G.trail.geometry.attributes.position.array, n = Math.min(S.trail.length, arr.length / 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = S.trail[i][0]; arr[i * 3 + 1] = 0.003; arr[i * 3 + 2] = -S.trail[i][1]; }
+    G.trail.geometry.attributes.position.needsUpdate = true; G.trail.geometry.setDrawRange(0, n);
+    trailDirty = false;
   }
-  // scan rays
-  G.scan.visible = state.scan;
-  if (state.scan) {
-    const arr = G.scan.geometry.attributes.position.array, c0 = toV(vm.x, vm.y, 0.11);
-    for (let k = 0; k < 36; k++) {
-      const ang = vm.yaw + k * Math.PI / 18;
-      const d = rayToWalls(vm.x, vm.y, ang);
-      const e = toV(vm.x + d * Math.cos(ang), vm.y + d * Math.sin(ang), 0.11);
-      arr.set([c0.x, c0.y, c0.z, e.x, e.y, e.z], k * 6);
-    }
-    G.scan.geometry.attributes.position.needsUpdate = true;
-  }
-  // trails
-  if (trailsDirty) { setLine(G.trailT.geometry, S.trailT, 0.003); setLine(G.trailO.geometry, S.trailO, 0.004); trailsDirty = false; }
-  G.trailO.visible = S.lab === 'drift';
-  // rate lab: where the cart was when the reading in use was measured + sample ticks
-  const rateLab = S.lab === 'rate';
-  G.ring.visible = rateLab && S.lastRxMeasPos != null;
-  if (G.ring.visible) { const [mx, my, myaw] = S.lastRxMeasPos; G.ring.position.copy(toV(mx + CART.sensorX * Math.cos(myaw), my + CART.sensorX * Math.sin(myaw), 0.004)); }
-  G.ticks.visible = rateLab;
-  if (rateLab) {
-    const arr = G.ticks.geometry.attributes.position.array; let n = 0;
-    for (let i = Math.max(0, S.samples.length - 200); i < S.samples.length; i++) {
-      const s = S.samples[i]; const q = toV(s.x + CART.sensorX * Math.cos(s.yaw), s.y + CART.sensorX * Math.sin(s.yaw), 0.006);
-      arr[n * 3] = q.x; arr[n * 3 + 1] = q.y; arr[n * 3 + 2] = q.z; n++;
-    }
-    G.ticks.geometry.attributes.position.needsUpdate = true; G.ticks.geometry.setDrawRange(0, n);
-  }
-  camApply(vm);
+  camApply();
   renderer.render(scene3, camera);
 }
 
 // ============================================================ panel UI
-const tabsEl = $('tabs'), bodyEl = $('labBody');
-function buildTabs() {
-  tabsEl.innerHTML = '';
-  LAB_KEYS.forEach((k, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'tab-' + k; b.setAttribute('aria-controls', 'labBody');
-    b.innerHTML = `<span class="n">${i + 1}</span>${LABS[k].tab}`;
-    b.addEventListener('click', () => selectLab(k, true));
-    b.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const j = (i + (e.key === 'ArrowRight' ? 1 : LAB_KEYS.length - 1)) % LAB_KEYS.length;
-      selectLab(LAB_KEYS[j], true); $('tab-' + LAB_KEYS[j]).focus(); e.preventDefault();
-    });
-    tabsEl.appendChild(b);
-  });
-}
+const controlsEl = $('controls');
 function fmtCtl(c, v) { return c.type === 'range' ? `${fmt(v, c.d)} ${c.unit}` : ''; }
 function buildPanel() {
-  const L = LABS[state.lab], p = state.params[state.lab];
-  for (const k of LAB_KEYS) { const t = $('tab-' + k); t.setAttribute('aria-selected', k === state.lab ? 'true' : 'false'); t.tabIndex = k === state.lab ? 0 : -1; }
-  bodyEl.setAttribute('aria-labelledby', 'tab-' + state.lab);
-  let h = `<div class="labhead"><h2>${L.title}</h2><p>${L.goal}</p></div>`;
-  for (const c of L.controls) {
-    const id = `c-${state.lab}-${c.k}`;
+  const p = state.params;
+  let h = '';
+  for (const c of CONTROLS) {
+    const id = `c-${c.k}`;
     if (c.type === 'range') h += `<div class="ctl"><label for="${id}">${c.label}</label><input type="range" id="${id}" data-k="${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${p[c.k]}"><output for="${id}" id="${id}-o">${fmtCtl(c, p[c.k])}</output></div>`;
-    else if (c.type === 'select') h += `<div class="ctl"><label for="${id}">${c.label}</label><select id="${id}" data-k="${c.k}">${c.options.map(([v, t]) => `<option value="${v}"${p[c.k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select><span></span></div>`;
-    else if (c.type === 'check') h += `<div class="ctl chk"><label for="${id}"><input type="checkbox" id="${id}" data-k="${c.k}"${p[c.k] ? ' checked' : ''}>${c.label}</label></div>`;
+    else h += `<div class="ctl chk"><label for="${id}"><input type="checkbox" id="${id}" data-k="${c.k}"${p[c.k] ? ' checked' : ''}>${c.label}</label></div>`;
   }
-  if (L.presets) h += `<p class="note" style="margin-bottom:0">Example set-ups (speed · min_gap):</p><div class="btnrow presets" role="group" aria-label="Example set-ups">${L.presets.map((r, i) => `<button type="button" data-preset="${i}">${r.label}</button>`).join('')}</div>`;
-  if (L.buttons) h += `<div class="btnrow">${L.buttons.map(b => `<button type="button" class="${b.cls || ''}" data-act="${b.id}">${b.label}</button>`).join('')}</div>`;
-  bodyEl.innerHTML = h;
-  bodyEl.querySelectorAll('[data-k]').forEach(el => {
-    const c = L.controls.find(x => x.k === el.dataset.k);
-    const read = () => c.type === 'range' ? parseFloat(el.value) : c.type === 'check' ? el.checked : el.value;
-    el.addEventListener('input', () => {
-      p[c.k] = read(); const o = $(el.id + '-o'); if (o) o.textContent = fmtCtl(c, p[c.k]);
-      if (liveApply(c)) applyLive(); updateUI(true);
-    });
-    el.addEventListener('change', () => { p[c.k] = read(); if (!liveApply(c)) restart(); });
+  h += `<p class="note" style="margin-bottom:0">Example set-ups (speed · min_gap):</p><div class="btnrow presets" role="group" aria-label="Example set-ups">${EXAMPLES.map((r, i) => `<button type="button" data-preset="${i}">${r.label}</button>`).join('')}</div>`;
+  controlsEl.innerHTML = h;
+  controlsEl.querySelectorAll('[data-k]').forEach(el => {
+    const c = CONTROLS.find(x => x.k === el.dataset.k);
+    const read = () => c.type === 'range' ? parseFloat(el.value) : el.checked;
+    el.addEventListener('input', () => { p[c.k] = read(); const o = $(el.id + '-o'); if (o) o.textContent = fmtCtl(c, p[c.k]); });
+    el.addEventListener('change', () => { p[c.k] = read(); restart(); });
   });
-  bodyEl.querySelectorAll('[data-preset]').forEach(el => el.addEventListener('click', () => {
-    Object.assign(p, L.presets[+el.dataset.preset].p, { a: 1.0, twoWay: false }); buildPanel(); restart();
+  controlsEl.querySelectorAll('[data-preset]').forEach(el => el.addEventListener('click', () => {
+    Object.assign(p, EXAMPLES[+el.dataset.preset].p, { a: 1.0, twoWay: false }); buildPanel(); restart();
   }));
-  bodyEl.querySelectorAll('[data-act]').forEach(el => el.addEventListener('click', () => {
-    if (el.dataset.act === 'lose' && S) { if (!S.moved) { restart(); advance(1.0); } freezeLaptop(); updateUI(true); }
-  }));
-}
-function liveApply(c) { return (state.lab === 'rate' && !c.restart) || (state.lab === 'noise' && !c.restart); }
-function applyLive() {
-  const p = state.params[state.lab];
-  if (state.lab === 'rate') { cfg.tof.rate = p.rate; cfg.tof.latency = p.latency / 1000; }
-  if (state.lab === 'noise') { cfg.tof.sigma = p.sigma; cfg.tof.bias = p.bias; cfg.tof.glitch = p.glitch / 100; cfg.safety.sd = p.sd; cfg.safety.filter = p.filter; }
 }
 
-function selectLab(k, user) {
-  state.lab = k; buildPanel(); restart();
-  if (user) {
-    if (k === 'drift') setView('top');
-    else if (state.cam.mode !== 'follow') Object.assign(state.cam, k === 'noise' ? { theta: -0.9, phi: 1.0, radius: 1.6, target: [4.5, 1.7], mode: 'free' } : { theta: -0.55, phi: 0.9, radius: 2.6, target: [4.1, 1.7], mode: 'free' });
-  }
-}
-function restart() { newSim(state.lab, state.params[state.lab], state.seed); setCaption(null); updateUI(true); drawAll(); }
+function restart() { newSim(state.params); setCaption(null); updateUI(true); draw3D(); }
 
 // ---------- readouts (from the simulation)
 function row(dt, dd, cls = '') { return `<div class="${cls}"><dt>${dt}</dt><dd>${dd}</dd></div>`; }
 function resultText() {
-  if (!S) return null;
   if (S.crashed) return { crash: true, main: 'HIT THE WALL', sub: `speed at impact ${fmt(S.crashV, 2)} m/s` };
-  if (S.lab === 'drift' && S.sq && S.sq.done && S.stopped) return { crash: false, main: `Off by ${cm(Math.hypot(S.x - S.ox, S.y - S.oy))}`, sub: 'real cart vs odometry after the square' };
-  if (S.lab === 'qos' && S.stopped && S.reason === 'timeout') return { crash: false, main: 'STOPPED: /range missing', sub: `no valid /range for ${fmt(cfg.safety.inputTimeout, 2)} s` };
-  if (S.lab === 'qos' && !S.moved && S.stopping && S.reason === 'timeout' && S.t > 1) return { crash: false, main: 'HELD STILL: /range missing', sub: `no valid /range for ${fmt(cfg.safety.inputTimeout, 2)} s` };
-  if (S.stopped && S.lab !== 'noise') return { crash: false, main: `STOPPED · gap ${cm(S.stopGap)}`, sub: 'from the sensor at the front to the wall' };
+  if (S.stopped) return { crash: false, main: `STOPPED · gap ${cm(S.stopGap)}`, sub: 'from the sensor at the front to the wall' };
   return null;
 }
 
@@ -904,77 +584,31 @@ function updateUI(force) {
   const now = performance.now();
   if (!force && now - (updateUI.last || 0) < 100) return;
   updateUI.last = now;
-  updateHUD();
   if (!S) return;
+  updateHUD();
   const r = resultText(), rEl = $('result');
   if (r) { rEl.hidden = false; rEl.className = 'result' + (r.crash ? ' crash' : ''); rEl.innerHTML = `${r.main}<small>${r.sub}</small>`; } else rEl.hidden = true;
-  const p = state.params[state.lab];
-  const ro = [];
-  let extra = '';
-  if (state.lab === 'rate') {
-    const ages = S.hist.slice(-150).map(h => h.age).filter(a => a != null);
-    const maxAge = ages.length ? Math.max(...ages) : null;
-    ro.push(row('Data age now', S.lastRxMeasT == null ? '—' : `${fmt((S.t - S.lastRxMeasT) * 1000, 0)} ms`), row('Age range (last 3 s)', ages.length ? `${fmt(Math.min(...ages) * 1000, 0)}–${fmt(maxAge * 1000, 0)} ms` : '—'));
-    ro.push(row('Cart moved during the oldest age', maxAge == null ? '—' : cm(Math.abs(S.v) * maxAge)), row('/range received', `${S.rxCount} msgs`));
-  } else if (state.lab === 'watchdog') {
-    ro.push(row('Laptop', S.frozen ? `frozen at ${fmt(S.freezeT, 2)} s` : 'running', S.frozen ? 'bad' : ''), row('Gap when it froze', S.freezeGap == null ? '—' : cm(S.freezeGap)));
-    ro.push(row('Watchdog', S.wdTripped ? `tripped at ${fmt(S.wdTripT, 2)} s` : (p.wd ? 'armed' : 'OFF'), S.wdTripped ? 'good' : ''), row('Result', S.crashed ? 'HIT THE WALL' : S.stopped ? `gap ${cm(S.stopGap)}` : '…', S.crashed ? 'bad' : S.stopped ? 'good' : ''));
-    if (S.frozen && (S.stopped || S.crashed)) {
-      const g1 = S.freezeGap, g2 = S.crashed ? 0 : S.stopGap;
-      ro.push(row('Travelled after the freeze', cm(g1 - g2), 'wide'));
-    }
-  } else if (state.lab === 'qos') {
-    const comp = cfg.safety.compatible;
-    ro.push(row('QoS match', comp ? 'compatible ✓' : 'NOT compatible ✗', comp ? 'good' : 'bad'), row('/range at stop_guard', `${S.rxCount} msgs`, S.rxCount ? 'good' : 'bad'));
-    ro.push(row('stop_guard', S.stopping ? (S.reason === 'timeout' ? 'STOP: /range missing' : 'STOP: obstacle') : 'letting it drive', S.stopping ? 'bad' : ''), row('Result', S.crashed ? 'HIT THE WALL' : S.stopped ? (S.reason === 'timeout' ? 'stopped (timeout)' : `gap ${cm(S.stopGap)}`) : (S.stopping && !S.moved ? 'held still' : '…'), S.crashed ? 'bad' : 'good'));
-    const pubR = p.pub.toUpperCase(), subR = p.sub.toUpperCase();
-    extra = `<pre class="term">$ ros2 topic info -v /range
-Publisher count: 1
-  Node name: base_driver      Reliability: ${pubR}
-Subscription count: 1
-  Node name: stop_guard    Reliability: ${subR}${comp ? '' : `
-<span class="w">[WARN] [stop_guard]: New publisher discovered on topic '/range',
-  offering incompatible QoS. No messages will be received from it.
-  Last incompatible policy: RELIABILITY</span>`}${!comp && p.node === 'good' && S.stopping ? `
-<span class="w">[WARN] [stop_guard]: no valid /range for ${fmt(p.timeout, 2)} s</span>` : ''}</pre>`;
-  } else if (state.lab === 'stop') {
-    const f = stopFormula(p);
-    ro.push(row('Gap left (simulation)', S.crashed ? `HIT, ${fmt(S.crashV, 2)} m/s` : S.stopped ? cm(S.stopGap) : '…', S.crashed ? 'bad' : S.stopped ? 'good' : ''), row('Top speed reached', `${fmt(S.maxV, 2)} m/s`));
-    ro.push(row('Stop fired at gap', S.stopTrigger ? cm(S.stopTrigger.gap) : '—'), row('Stop fired at', S.stopTrigger ? `${fmt(S.stopTrigger.t, 3)} s` : '—'));
-    ro.push(row('Formula: reaction v·t_react', cm(f.react)), row('Formula: braking v²/(2a)', cm(f.brake)));
-    ro.push(row('Formula: gap left (worst case)', f.gap > 0 ? cm(f.gap) : 'none: it hits', f.gap > 0 ? '' : 'bad'), row('t_react = T + L + callback', `${fmt(f.tr * 1000, 0)} ms`));
-    extra = `<p class="note">The blue dashed line on the chart marks where the worst-case formula says the cart would stop. The braking you assume decides the answer: try other values of a.</p>`;
-  } else if (state.lab === 'drift') {
-    const e = Math.hypot(S.x - S.ox, S.y - S.oy), de = wrap(S.yaw - S.oyaw);
-    ro.push(row('Real pose (x, y)', `${fmt(S.x, 3)}, ${fmt(S.y, 3)} m`), row('Odometry (x, y)', `${fmt(S.ox, 3)}, ${fmt(S.oy, 3)} m`));
-    ro.push(row('Yaw real / odom', `${fmt(S.yaw * 180 / Math.PI, 1)}° / ${fmt(S.oyaw * 180 / Math.PI, 1)}°`), row('Heading error', `${fmt(de * 180 / Math.PI, 1)}°`, Math.abs(de) > 0.05 ? 'bad' : ''));
-    ro.push(row('Position error', cm(e), e > 0.05 ? 'bad' : 'good'), row('Side', S.sq.done ? 'all 4 done' : `${S.sq.seg + 1} / 4 (${S.sq.phase === 'drive' ? 'straight' : 'turning 90°'})`));
-    extra = `<p class="note">Run it with the heading from the encoders, then from the gyro, and compare the error chart. Then try 0 % slip.</p>`;
-  } else if (state.lab === 'noise') {
-    const win = S.samples.filter(s => s.tMeas > S.t - 10 && s.r < 5);
-    const n = win.length, mean = n ? win.reduce((a, s) => a + s.r, 0) / n : NaN;
-    const sd = n > 1 ? Math.sqrt(win.reduce((a, s) => a + (s.r - mean) ** 2, 0) / (n - 1)) : NaN;
-    const below = n ? win.filter(s => s.r < p.sd).length / n : NaN;
-    const dur = Math.max(1, Math.min(S.t, 60));
-    ro.push(row('Readings (last 10 s)', `${n}`), row('Mean reading', `${fmt(mean, 3)} m`));
-    ro.push(row('Measured spread (std)', `${fmt(sd, 3)} m`), row('Readings below min_gap', `${fmt(below * 100, 1)} %`, below > 0 ? 'bad' : 'good'));
-    ro.push(row('False stops', `${S.falseStops}`, S.falseStops ? 'bad' : 'good'), row('False stops per minute', fmt(S.falseStops / dur * 60, 0), S.falseStops ? 'bad' : 'good'));
-  }
-  $('readout').innerHTML = ro.join('');
-  $('extra').innerHTML = extra;
+  const f = stopFormula(state.params);
+  $('readout').innerHTML = [
+    row('Gap left (simulation)', S.crashed ? `HIT, ${fmt(S.crashV, 2)} m/s` : S.stopped ? cm(S.stopGap) : '…', S.crashed ? 'bad' : S.stopped ? 'good' : ''),
+    row('Top speed reached', `${fmt(S.maxV, 2)} m/s`),
+    row('Stop fired at gap', S.stopTrigger ? cm(S.stopTrigger.gap) : '—'),
+    row('Stop fired at', S.stopTrigger ? `${fmt(S.stopTrigger.t, 3)} s` : '—'),
+    row('Formula: reaction v·t_react', cm(f.react)),
+    row('Formula: braking v²/(2a)', cm(f.brake)),
+    row('Formula: gap left (worst case)', f.gap > 0 ? cm(f.gap) : 'none: it hits', f.gap > 0 ? '' : 'bad'),
+    row('t_react = T + L + callback', `${fmt(f.tr * 1000, 0)} ms`),
+  ].join('');
   drawChart();
 }
 
 function updateHUD() {
-  const h = $('hud');
-  if (!S) return;
   const raw = S.lastRaw == null ? '—' : (S.lastRaw > TOF.maxR ? 'out of range' : fmt(S.lastRaw, 3) + ' m');
-  h.innerHTML = `t ${fmt(S.t, 2)} s · v <b>${fmt(S.v, 2)}</b> m/s · /range <b>${raw}</b><br>` +
-    `stop_guard: ${!cfg.safety.enabled ? 'off' : S.frozen ? 'dead (laptop frozen)' : S.stopping ? `<span class="stop">STOP${S.reason === 'timeout' ? ' (/range missing)' : ''}</span>` : 'driving'}` +
-    (S.lab === 'watchdog' ? ` · watchdog ${cfg.cart.watchdog ? (S.wdTripped ? '<span class="stop">TRIPPED</span>' : 'armed') : 'OFF'}` : '');
+  $('hud').innerHTML = `t ${fmt(S.t, 2)} s · v <b>${fmt(S.v, 2)}</b> m/s · /range <b>${raw}</b><br>` +
+    `stop_guard: ${S.stopping ? '<span class="stop">STOP</span>' : 'driving'}`;
 }
 
-// ---------- chart
+// ---------- chart: cart speed against the gap to the wall
 const chartEl = $('chart');
 function drawChart() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), w = chartEl.clientWidth || 300, h = chartEl.clientHeight || 150;
@@ -983,76 +617,35 @@ function drawChart() {
   if (!S) return;
   g.font = '11px ui-monospace, Menlo, Consolas, monospace'; g.lineWidth = 1;
   const pad = { l: 40, r: 10, t: 16, b: 22 }, W = w - pad.l - pad.r, H = h - pad.t - pad.b;
-  const ax = (x0, x1, y0, y1, xl, yl, xt, yt) => {
-    const X = (x) => pad.l + (x - x0) / (x1 - x0) * W, Y = (y) => pad.t + (1 - (y - y0) / (y1 - y0)) * H;
-    g.strokeStyle = C.line; g.fillStyle = C.muted; g.beginPath();
-    for (const t of yt) { g.moveTo(pad.l, Y(t)); g.lineTo(pad.l + W, Y(t)); g.fillText(tick(t), 2, Y(t) + 4); }
-    g.stroke(); g.fillText(yl, pad.l, 11); const tw = g.measureText(xl).width; g.fillText(xl, pad.l + W - tw, h - 4);
-    for (const t of xt) if (X(t) < pad.l + W - 34 - tw * 0.5) g.fillText(tick(t), X(t) - 6, pad.t + H + 13);
-    return { X, Y };
-  };
-  const line = (pts, X, Y, col, wd = 2, dash = []) => { g.strokeStyle = col; g.lineWidth = wd; g.setLineDash(dash); g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke(); g.setLineDash([]); g.lineWidth = 1; };
+  const p = state.params, hl = S.hist;
+  const vmax = Math.max(0.35, p.v * 1.15), g0 = Math.ceil((hl.length ? hl[0].gap : 1.5) * 10) / 10;
+  const xt = []; for (let x = 0; x <= g0 + 1e-9; x += g0 > 1.5 ? 0.5 : 0.25) xt.push(x);
+  const yt = [0, vmax > 0.6 ? 0.5 : 0.2, vmax > 0.6 ? 1.0 : 0.4].filter(v => v <= vmax);
+  // x axis: gap to the wall, decreasing to the right
+  const X = (x) => pad.l + (x - g0) / (0 - g0) * W, Y = (y) => pad.t + (1 - y / vmax) * H;
+  const xl = 'gap to wall (m) →';
+  g.strokeStyle = C.line; g.fillStyle = C.muted; g.beginPath();
+  for (const t of yt) { g.moveTo(pad.l, Y(t)); g.lineTo(pad.l + W, Y(t)); g.fillText(tick(t), 2, Y(t) + 4); }
+  g.stroke(); g.fillText('v (m/s)', pad.l, 11); const tw = g.measureText(xl).width; g.fillText(xl, pad.l + W - tw, h - 4);
+  for (const t of xt) if (X(t) < pad.l + W - 34 - tw * 0.5) g.fillText(tick(t), X(t) - 6, pad.t + H + 13);
   // vertical marker; the label flips to the left side when it would run past the right edge
-  const vline = (x, X, col, label, row2) => {
+  const vline = (x, col, label, row2) => {
     g.strokeStyle = col; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(X(x), pad.t); g.lineTo(X(x), pad.t + H); g.stroke(); g.setLineDash([]);
-    if (label) { g.fillStyle = col; const tw = g.measureText(label).width, yy = pad.t + (row2 ? 22 : 10); const xx = X(x) + 3 + tw > pad.l + W ? X(x) - 3 - tw : X(x) + 3; g.fillText(label, xx, yy); }
+    g.fillStyle = col; const lw = g.measureText(label).width, yy = pad.t + (row2 ? 22 : 10); const xx = X(x) + 3 + lw > pad.l + W ? X(x) - 3 - lw : X(x) + 3; g.fillText(label, xx, yy);
   };
-  const hl = S.hist;
-  if (S.lab === 'rate') {
-    // timeline of the last 0.5 s: sample (measure) and arrival ticks, plus the age sawtooth
-    const t1 = S.t, t0 = t1 - 0.5, p = state.params.rate, lim = 1 / p.rate + p.latency / 1000, maxAge = Math.max(0.06, lim * 1.5);
-    const X = (t) => pad.l + (t - t0) / 0.5 * W;
-    const yM = pad.t + 8, yA = pad.t + 26, Yage = (a) => pad.t + 40 + (1 - a / maxAge) * (H - 40);
-    g.fillStyle = C.muted; g.fillText('meas', 4, yM + 4); g.fillText('used', 4, yA + 4); g.fillText('age', 4, pad.t + 44);
-    for (const s of S.samples) {
-      if (s.tMeas < t0 - 0.3) continue;
-      g.strokeStyle = C.support; g.lineWidth = 1;
-      if (s.tMeas >= t0) { g.beginPath(); g.moveTo(X(s.tMeas), yM - 5); g.lineTo(X(s.tMeas), yM + 5); g.stroke(); }
-      if (s.tArr >= t0 && s.tArr <= t1) {
-        g.strokeStyle = C.primary; g.lineWidth = 2; g.beginPath(); g.moveTo(X(s.tArr), yA - 5); g.lineTo(X(s.tArr), yA + 5); g.stroke();
-        g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(X(Math.max(t0, s.tMeas)), yM + 5); g.lineTo(X(s.tArr), yA - 5); g.stroke();
-      }
-    }
-    const pts = hl.filter(q => q.t >= t0 && q.age != null).map(q => [q.t, q.age]);
-    g.strokeStyle = C.accent; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(pad.l, Yage(lim)); g.lineTo(pad.l + W, Yage(lim)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = C.accent; g.fillText('T + L', pad.l + W - 40, Yage(lim) - 4);
-    g.strokeStyle = C.primary; g.lineWidth = 2; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(X(q[0]), Yage(q[1])) : g.moveTo(X(q[0]), Yage(q[1]))); g.stroke(); g.lineWidth = 1;
-    g.fillStyle = C.muted; g.fillText('last 0.5 s →', pad.l + W - 86, h - 4);
-  } else if (S.lab === 'stop' || S.lab === 'qos' || S.lab === 'watchdog') {
-    const p = state.params[S.lab], vmax = Math.max(0.35, (p.v || 0.3) * 1.15), g0 = Math.ceil((hl.length ? hl[0].gap : 1.5) * 10) / 10;
-    const xt = []; for (let x = 0; x <= g0 + 1e-9; x += g0 > 1.5 ? 0.5 : 0.25) xt.push(x);
-    // x axis: gap to the wall, decreasing to the right
-    const { X, Y } = ax(g0, 0, 0, vmax, 'gap to wall (m) →', 'v (m/s)', xt, [0, vmax > 0.6 ? 0.5 : 0.2, vmax > 0.6 ? 1.0 : 0.4].filter(v => v <= vmax));
-    if (S.lab === 'stop') { const f = stopFormula(p); vline(p.sd, X, C.accent, 'min_gap'); if (f.gap > 0) vline(f.gap, X, C.odom, 'formula', true); }
-    if (S.lab === 'qos') vline(0.30, X, C.accent, 'min_gap');
-    if (S.lab === 'watchdog') { vline(p.lossGap, X, C.accent, 'laptop freezes'); }
-    line(hl.map(q => [q.gap, q.v]), X, Y, C.primary, 2.2);
-  } else if (S.lab === 'drift') {
-    const tmax = Math.max(10, Math.ceil(S.t / 10) * 10), emax = Math.max(0.1, Math.ceil(Math.max(...hl.map(q => q.err), 0.05) * 10) / 10);
-    const xt = []; for (let x = 0; x <= tmax; x += tmax > 40 ? 20 : 10) xt.push(x);
-    const { X, Y } = ax(0, tmax, 0, emax, 't (s)', 'position error, real − odometry (m)', xt, [0, emax / 2, emax]);
-    line(hl.map(q => [q.t, q.err]), X, Y, C.odom, 2.2);
-  } else if (S.lab === 'noise') {
-    const p = state.params.noise, t1 = Math.max(S.t, 4), t0 = t1 - 4, ylo = Math.max(0, p.sd - 0.15), yhi = p.d + 0.15;
-    const { X, Y } = ax(t0, t1, ylo, yhi, 't (s)', '/range readings (m)', [Math.ceil(t0), Math.ceil(t0) + 1, Math.ceil(t0) + 2, Math.ceil(t0) + 3].filter(x => x <= t1), [ylo, p.sd, p.d, yhi].map(v => Math.round(v * 100) / 100));
-    g.strokeStyle = C.accent; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(pad.l, Y(p.sd)); g.lineTo(pad.l + W, Y(p.sd)); g.stroke();
-    g.strokeStyle = C.muted; g.beginPath(); g.moveTo(pad.l, Y(p.d)); g.lineTo(pad.l + W, Y(p.d)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = C.accent; g.fillText('min_gap', pad.l + 4, Y(p.sd) + 12); g.fillStyle = C.muted; g.fillText('true d', pad.l + 4, Y(p.d) - 4);
-    for (const s of S.samples) {
-      if (s.tMeas < t0) continue;
-      const yv = clamp(s.r, ylo, yhi); g.fillStyle = s.r < p.sd ? C.accent : C.primary;
-      g.beginPath(); g.arc(X(s.tMeas), Y(yv), s.r < p.sd ? 3 : 2, 0, 7); g.fill();
-    }
-  }
+  const f = stopFormula(p);
+  vline(p.sd, C.accent, 'min_gap');
+  if (f.gap > 0) vline(f.gap, C.formula, 'formula', true);
+  g.strokeStyle = C.primary; g.lineWidth = 2.2; g.beginPath();
+  hl.forEach((q, i) => i ? g.lineTo(X(q.gap), Y(q.v)) : g.moveTo(X(q.gap), Y(q.v)));
+  g.stroke(); g.lineWidth = 1;
 }
 
-// ---------- caption
+// ---------- caption (for screen recordings through the test API)
 function setCaption(text) { $('caption').textContent = text || ''; }
-
 
 // ============================================================ main loop
 let manual = false, paused = false, lastTs = null;
-function drawAll() { draw3D(); }
 function frame(ts) {
   requestAnimationFrame(frame);
   if (manual) { lastTs = ts; return; }
@@ -1067,9 +660,7 @@ function wireGlobal() {
   $('speedSel').value = String(state.speed);
   $('speedSel').addEventListener('change', (e) => { state.speed = parseFloat(e.target.value); });
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
-  $('scanBtn').setAttribute('aria-pressed', String(state.scan));
-  $('scanBtn').addEventListener('click', (e) => { state.scan = !state.scan; e.currentTarget.setAttribute('aria-pressed', String(state.scan)); drawAll(); });
-  const onTheme = () => { resolveColours(); applyThemeTo3D(); drawAll(); updateUI(true); };
+  const onTheme = () => { resolveColours(); applyThemeTo3D(); draw3D(); updateUI(true); };
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme);
   new MutationObserver(onTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   new ResizeObserver(() => drawChart()).observe(chartEl);
@@ -1077,35 +668,26 @@ function wireGlobal() {
 
 // ============================================================ test API (sim/safety_stop_lab/check_page.js uses it)
 window.stoplab = {
-  setLab(name, params) {
-    if (!LABS[name]) return false;
-    state.lab = name; Object.assign(state.params[name], params || {});
-    buildPanel(); restart(); return true;
-  },
+  set(params) { Object.assign(state.params, params || {}); buildPanel(); restart(); },
   step(seconds) { manual = true; if (S && !S.idle) advance(seconds); },
   render() { draw3D(); updateUI(true); },
   state() {
     return {
-      lab: S.lab, t: S.t, x: S.x, y: S.y, yaw: S.yaw, ox: S.ox, oy: S.oy, oyaw: S.oyaw, v: S.v,
-      range: S.lastRaw, stopping: S.stopping, reason: S.reason, crashed: S.crashed, crashV: S.crashV,
-      stopped: S.stopped, stopGap: S.stopGap, stopTrigger: S.stopTrigger, frozen: S.frozen, wdTripped: S.wdTripped,
-      rxCount: S.rxCount, falseStops: S.falseStops, done: !!S.idle, squareDone: S.sq ? S.sq.done : null,
-      err: Math.hypot(S.x - S.ox, S.y - S.oy), params: { ...state.params[S.lab] },
+      t: S.t, x: S.x, v: S.v, range: S.lastRaw, stopping: S.stopping,
+      crashed: S.crashed, crashV: S.crashV, stopped: S.stopped, stopGap: S.stopGap, stopTrigger: S.stopTrigger,
+      done: S.idle, params: { ...state.params },
     };
   },
   caption(text) { setCaption(text); },
-  view(v) { if (typeof v === 'string') setView(v); else Object.assign(state.cam, v); drawAll(); },
-  loseTeleop() { freezeLaptop(); },
+  view(v) { if (typeof v === 'string') setView(v); else { Object.assign(state.cam, v); draw3D(); } },
   formula: stopFormula,
 };
 
 // ============================================================ boot
 function start() {
-  buildTabs();
-  if (hasThree) initThree(); else sceneEl.innerHTML = '<div class="nogl">three.js could not load (three.min.js next to this page). The labs, charts and numbers on the right still work.</div>';
+  if (hasThree) initThree(); else sceneEl.innerHTML = '<div class="nogl">three.js could not load (three.min.js next to this page). The controls, chart and numbers on the right still work.</div>';
   wireGlobal();
   buildPanel();
-  if (state.cam.mode === 'room' && state.lab !== 'drift') Object.assign(state.cam, { theta: -0.55, phi: 0.9, radius: 2.6, target: [4.1, 1.7], mode: 'free' });
   restart();
   requestAnimationFrame(frame);
 }
