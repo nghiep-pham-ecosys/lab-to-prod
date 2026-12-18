@@ -29,7 +29,7 @@ const OUT = process.env.OUT || null;
     const res = (s) => s.crashed ? `CRASH at ${s.crashV.toFixed(2)} m/s` : `stop, gap ${(s.stopGap * 100).toFixed(1)} cm`;
     const base = { rate: 30, latency: 20, twoWay: false };
 
-    // 1. The post's main case: 0.9 m/s, stop_distance 0.60 m, 30 Hz, 20 ms; only the braking a changes.
+    // 1. The post's main case: 0.9 m/s, min_gap 0.60 m, 30 Hz, 20 ms; only the braking a changes.
     out.mainCase = [1.0, 0.8, 0.7].map((a) => {
       const q = { v: 0.9, sd: 0.60, ...base, a }, s = run('stop', q, 20), f = L.formula(q);
       return { a, sim: res(s), formulaGapCm: +(f.gap * 100).toFixed(1), reactCm: +(f.react * 100).toFixed(1), brakeCm: +(f.brake * 100).toFixed(1) };
@@ -39,7 +39,7 @@ const OUT = process.env.OUT || null;
       const f = L.formula({ v, sd: 1, ...base, a: 1.0 });
       return { v, tReactMs: +(f.tr * 1000).toFixed(1), reactCm: +(f.react * 100).toFixed(1), brakeCm: +(f.brake * 100).toFixed(1), brakeSharePct: +(f.brake / f.d * 100).toFixed(0) };
     });
-    // 3. A slow sensor: 0.9 m/s, stop_distance 0.60 m, a = 1.0, 10 Hz + 100 ms (one way, then the stop command also delayed).
+    // 3. A slow sensor: 0.9 m/s, min_gap 0.60 m, a = 1.0, 10 Hz + 100 ms (one way, then the stop command also delayed).
     out.slowSensor = [false, true].map((twoWay) => {
       const q = { v: 0.9, sd: 0.60, rate: 10, latency: 100, a: 1.0, twoWay }, s = run('stop', q, 20), f = L.formula(q);
       return { twoWay, sim: res(s), tReactMs: +(f.tr * 1000).toFixed(1), formulaGapCm: +(f.gap * 100).toFixed(1) };
@@ -75,11 +75,11 @@ const OUT = process.env.OUT || null;
   });
 
   console.log('# Safety-stop lab: numbers from sim/safety_stop_lab/check_page.js (seed 7, 1 ms step)');
-  console.log('## main case: v 0.9 m/s, stop_distance 0.60 m, 30 Hz, 20 ms');
+  console.log('## main case: v 0.9 m/s, min_gap 0.60 m, 30 Hz, 20 ms');
   for (const r of res.mainCase) console.log(`a ${r.a.toFixed(1)} m/s2: ${r.sim} | formula worst-case gap ${r.formulaGapCm} cm (reaction ${r.reactCm} cm + braking ${r.brakeCm} cm)`);
   console.log('## braking share of the stopping distance (30 Hz, 20 ms, a 1.0 m/s2)');
   for (const r of res.brakeShare) console.log(`v ${r.v.toFixed(1)} m/s: t_react ${r.tReactMs} ms, reaction ${r.reactCm} cm, braking ${r.brakeCm} cm, braking share ${r.brakeSharePct} %`);
-  console.log('## slow sensor: v 0.9 m/s, stop_distance 0.60 m, a 1.0 m/s2, 10 Hz + 100 ms');
+  console.log('## slow sensor: v 0.9 m/s, min_gap 0.60 m, a 1.0 m/s2, 10 Hz + 100 ms');
   for (const r of res.slowSensor) console.log(`${r.twoWay ? 'stop command also delayed' : 'sensor delay only'}: ${r.sim} | t_react ${r.tReactMs} ms, formula worst-case gap ${r.formulaGapCm} cm`);
   console.log('## all results (JSON)');
   console.log(JSON.stringify(res, null, 1));

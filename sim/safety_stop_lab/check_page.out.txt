@@ -1,12 +1,12 @@
 # Safety-stop lab: numbers from sim/safety_stop_lab/check_page.js (seed 7, 1 ms step)
-## main case: v 0.9 m/s, stop_distance 0.60 m, 30 Hz, 20 ms
+## main case: v 0.9 m/s, min_gap 0.60 m, 30 Hz, 20 ms
 a 1.0 m/s2: stop, gap 17.3 cm | formula worst-case gap 14.2 cm (reaction 5.3 cm + braking 40.5 cm)
 a 0.8 m/s2: stop, gap 7.1 cm | formula worst-case gap 4.1 cm (reaction 5.3 cm + braking 50.6 cm)
 a 0.7 m/s2: CRASH at 0.04 m/s | formula worst-case gap -3.1 cm (reaction 5.3 cm + braking 57.9 cm)
 ## braking share of the stopping distance (30 Hz, 20 ms, a 1.0 m/s2)
 v 0.3 m/s: t_react 58.3 ms, reaction 1.7 cm, braking 4.5 cm, braking share 72 %
 v 0.9 m/s: t_react 58.3 ms, reaction 5.3 cm, braking 40.5 cm, braking share 89 %
-## slow sensor: v 0.9 m/s, stop_distance 0.60 m, a 1.0 m/s2, 10 Hz + 100 ms
+## slow sensor: v 0.9 m/s, min_gap 0.60 m, a 1.0 m/s2, 10 Hz + 100 ms
 sensor delay only: stop, gap 1.1 cm | t_react 205 ms, formula worst-case gap 1 cm
 stop command also delayed: CRASH at 0.40 m/s | t_react 305 ms, formula worst-case gap -8 cm
 ## all results (JSON)

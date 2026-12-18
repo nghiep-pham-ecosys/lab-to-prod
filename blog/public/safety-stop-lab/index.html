@@ -177,7 +177,7 @@ pre.term .w{ color: #ffb37a; }
     <div class="chartbox"><canvas id="chart" aria-label="Chart for this lab" role="img"></canvas></div>
     <dl id="readout" class="readout"></dl>
     <div id="extra"></div>
-    <p class="foot">A toy model in the browser: plain JavaScript and three.js. It is not ROS and not Gazebo. The names safety_stop, /range and /cmd_vel only mirror a typical ROS 2 set-up. Physics runs in fixed 1 ms steps. The sensor is sampled at its rate and each reading waits in a latency queue. Noise comes from a seeded random generator, so a rerun gives the same result. Cart (generic values): wheel radius 0.04 m, wheel base 0.20 m (distance between the two drive wheels), body 0.24 × 0.17 m, distance sensor 0.12 m ahead of the centre at the front of the body, range 0.03–2.0 m. Braking is a constant deceleration a; there is no tyre or motor model.</p>
+    <p class="foot">A toy model in the browser: plain JavaScript and three.js. It is not ROS and not Gazebo. The names stop_guard, /range and /cmd_vel only mirror a typical ROS 2 set-up. Physics runs in fixed 1 ms steps. The sensor is sampled at its rate and each reading waits in a latency queue. Noise comes from a seeded random generator, so a rerun gives the same result. Cart (generic values): wheel radius 0.04 m, wheel base 0.20 m (distance between the two drive wheels), body 0.24 × 0.17 m, distance sensor 0.12 m ahead of the centre at the front of the body, range 0.05–2.5 m. Braking is a constant deceleration a; there is no tyre or motor model.</p>
   </section>
 </main>
 <script src="three.min.js"></script>
@@ -187,9 +187,9 @@ pre.term .w{ color: #ffb37a; }
 const ROOM = { w: 5.0, h: 3.4 };
 const CART = { r: 0.04, b: 0.20, front: 0.12, rear: 0.12, halfW: 0.085, sensorX: 0.12 };   // generic toy robot, m
 const DT = 0.001;                 // physics step, s
-const CALLBACK = 0.005;           // safety_stop callback time, s
+const CALLBACK = 0.005;           // stop_guard callback time, s
 const TELEOP_HZ = 10;             // teleop publish rate
-const TOF = { minR: 0.03, maxR: 2.0, outOfRange: 8.19 };
+const TOF = { minR: 0.05, maxR: 2.5, outOfRange: Infinity };
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -219,7 +219,7 @@ function bodyInside(x, y, yaw) {
 const xForGap = (g) => ROOM.w - CART.front - g;
 
 // ============================================================ labs
-// Example set-ups for the stopping lab. The results are whatever the simulation computes.
+// Example set-ups for the stopping lab.
 const EXAMPLES = [
   { label: '0.3 m/s · 0.25 m', p: { v: 0.3, sd: 0.25, rate: 30, latency: 20 } },
   { label: '0.6 · 0.25', p: { v: 0.6, sd: 0.25, rate: 30, latency: 20 } },
@@ -230,7 +230,7 @@ const EXAMPLES = [
 const LABS = {
   rate: {
     tab: 'Rate', title: 'Lab 1 · Rate and data age',
-    goal: 'Every reading is already old when safety_stop uses it. The orange ring on the floor shows where the sensor was when the reading in use was taken.',
+    goal: 'Every reading is already old when stop_guard uses it. The orange ring on the floor shows where the sensor was when the reading in use was taken.',
     defaults: { rate: 30, latency: 20, v: 0.3 },
     controls: [
       { k: 'rate', type: 'range', label: 'ToF rate', min: 2, max: 60, step: 1, unit: 'Hz', d: 0 },
@@ -240,7 +240,7 @@ const LABS = {
   },
   watchdog: {
     tab: 'Watchdog', title: 'Lab 2 · Watchdog on the cart',
-    goal: 'The laptop freezes at the chosen gap. Teleop and safety_stop die with it. Only a watchdog in the cart\'s own firmware can still stop the cart.',
+    goal: 'The laptop freezes at the chosen gap. Teleop and stop_guard die with it. Only a watchdog in the cart\'s own firmware can still stop the cart.',
     defaults: { v: 0.4, wd: true, timeout: 0.5, lossGap: 0.60, a: 1.0 },
     controls: [
       { k: 'wd', type: 'check', label: 'Watchdog in the cart firmware' },
@@ -253,23 +253,23 @@ const LABS = {
   },
   qos: {
     tab: 'QoS', title: 'Lab 3 · QoS mismatch makes safety "deaf"',
-    goal: 'Pick the reliability on each side of /range and the kind of safety node. Watch whether /range reaches safety_stop, and what the cart does.',
+    goal: 'Pick the reliability on each side of /range and the kind of safety node. Watch whether /range reaches stop_guard, and what the cart does.',
     defaults: { pub: 'best_effort', sub: 'reliable', node: 'good', timeout: 0.5, v: 0.3 },
     controls: [
       { k: 'pub', type: 'select', label: 'Publisher /range', options: [['best_effort', 'best_effort'], ['reliable', 'reliable']] },
-      { k: 'sub', type: 'select', label: 'Subscriber safety_stop', options: [['best_effort', 'best_effort'], ['reliable', 'reliable']] },
+      { k: 'sub', type: 'select', label: 'Subscriber stop_guard', options: [['best_effort', 'best_effort'], ['reliable', 'reliable']] },
       { k: 'node', type: 'select', label: 'Safety node', options: [['good', 'checks for missing input'], ['bad', 'no missing-input check']] },
-      { k: 'timeout', type: 'range', label: 'input_timeout', min: 0.05, max: 1.0, step: 0.05, unit: 's', d: 2 },
+      { k: 'timeout', type: 'range', label: 'range_timeout', min: 0.05, max: 1.0, step: 0.05, unit: 's', d: 2 },
       { k: 'v', type: 'range', label: 'Cart speed', min: 0.1, max: 0.9, step: 0.05, unit: 'm/s', d: 2 },
     ],
   },
   stop: {
     tab: 'Stopping', title: 'Lab 4 · Stopping distance',
-    goal: 'The cart drives straight at the wall. safety_stop stops it when /range < stop_distance. Read the gap that is left, and compare it with d_stop = v·t_react + v²/(2a).',
+    goal: 'The cart drives straight at the wall. stop_guard stops it when /range < min_gap. Read the gap that is left, and compare it with d_stop = v·t_react + v²/(2a).',
     defaults: { v: 0.6, sd: 0.40, rate: 30, latency: 20, a: 1.0, twoWay: false },
     controls: [
       { k: 'v', type: 'range', label: 'Cart speed v', min: 0.1, max: 1.2, step: 0.05, unit: 'm/s', d: 2 },
-      { k: 'sd', type: 'range', label: 'stop_distance', min: 0.1, max: 1.0, step: 0.05, unit: 'm', d: 2 },
+      { k: 'sd', type: 'range', label: 'min_gap', min: 0.1, max: 1.0, step: 0.05, unit: 'm', d: 2 },
       { k: 'rate', type: 'range', label: 'ToF rate', min: 2, max: 60, step: 1, unit: 'Hz', d: 0 },
       { k: 'latency', type: 'range', label: 'Latency L', min: 0, max: 200, step: 5, unit: 'ms', d: 0 },
       { k: 'a', type: 'range', label: 'Braking a', min: 0.3, max: 2.0, step: 0.05, unit: 'm/s²', d: 2 },
@@ -290,14 +290,14 @@ const LABS = {
   },
   noise: {
     tab: 'Noise', title: 'Lab 6 · Sensor noise',
-    goal: 'The cart stands still at distance d from the wall. Each reading = d + bias + noise, with an occasional short glitch. A reading below stop_distance makes safety_stop stop for nothing.',
+    goal: 'The cart stands still at distance d from the wall. Each reading = d + bias + noise, with an occasional short glitch. A reading below min_gap makes stop_guard stop for nothing.',
     defaults: { sigma: 0.015, bias: 0, glitch: 0, d: 0.40, sd: 0.30, filter: 'none' },
     controls: [
       { k: 'sigma', type: 'range', label: 'Noise σ', min: 0, max: 0.06, step: 0.002, unit: 'm', d: 3 },
       { k: 'bias', type: 'range', label: 'Bias b', min: -0.03, max: 0.03, step: 0.002, unit: 'm', d: 3 },
       { k: 'glitch', type: 'range', label: 'Glitch rate', min: 0, max: 10, step: 0.5, unit: '%', d: 1 },
       { k: 'd', type: 'range', label: 'True distance d', min: 0.2, max: 0.8, step: 0.01, unit: 'm', d: 2, restart: true },
-      { k: 'sd', type: 'range', label: 'stop_distance', min: 0.1, max: 0.6, step: 0.01, unit: 'm', d: 2 },
+      { k: 'sd', type: 'range', label: 'min_gap', min: 0.1, max: 0.6, step: 0.01, unit: 'm', d: 2 },
       { k: 'filter', type: 'select', label: 'Filter in safety', options: [['none', 'none'], ['median3', 'median of 3'], ['two', '2 readings in a row']] },
     ],
   },
@@ -378,7 +378,7 @@ function newSim(lab, p, seed) {
 
 function gapNow() { return sensorRange(S.x, S.y, S.yaw); }
 
-function gatePublish(cmd) {           // safety_stop sits between teleop and the cart (like twist_mux)
+function gatePublish(cmd) {           // stop_guard sits between teleop and the cart (like twist_mux)
   if (S.frozen) return;
   const out = (cfg.safety.enabled && S.stopping) ? { v: 0, w: 0 } : cmd;
   S.down.push({ tArr: S.t + cfg.cmdLatency, v: out.v, w: out.w });
@@ -452,7 +452,7 @@ function physicsStep() {
     if (c.safety.enabled && !S.frozen && c.safety.compatible) { m.delivered = true; S.proc.push({ tProc: t + CALLBACK, m }); }
     else S.dropCount++;
   }
-  // safety_stop callback
+  // stop_guard callback
   while (S.proc.length && S.proc[0].tProc <= t) {
     const m = S.proc.shift().m;
     S.rxCount++; S.lastRxT = t; S.lastRx = m.r; S.lastRxMeasT = m.tMeas; S.lastRxMeasPos = [m.x, m.y, m.yaw];
@@ -467,7 +467,7 @@ function physicsStep() {
       } else { S.below = 0; setStopping(false); }
     }
   }
-  // safety_stop timer (50 Hz): missing input
+  // stop_guard timer (50 Hz): missing input
   if (c.safety.enabled && !S.frozen && c.safety.inputTimeout != null && Math.round(t * 1000) % 20 === 0) {
     if (t - S.lastValidT > c.safety.inputTimeout) setStopping(true, 'timeout');
   }
@@ -601,7 +601,7 @@ function initThree() {
   // origin axes (ROS: x red, y green)
   scene3.add(new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), toV(0.05, 0.05, 0.005), 0.4, 0xc0392b, 0.08, 0.05));
   scene3.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), toV(0.05, 0.05, 0.005), 0.4, 0x2e8b57, 0.08, 0.05));
-  // stop zone: a strip of length stop_distance in front of whatever the sensor sees
+  // stop zone: a strip of length min_gap in front of whatever the sensor sees
   G.mats.zone = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
   G.zone = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), G.mats.zone); scene3.add(G.zone);
   G.mats.zoneEdge = new THREE.LineBasicMaterial();
@@ -781,7 +781,7 @@ function draw3D() {
   G.cone.position.copy(toV(sx + coneLen / 2 * cy, sy + coneLen / 2 * sy0, 0.06));
   G.cone.rotation.set(0, vm.yaw, Math.PI / 2);
   G.mats.cone.color.set(alert ? C.accent : C.primary);
-  // stop zone: stop_distance long, ahead of the cart along its heading, ending at what the sensor sees
+  // stop zone: min_gap long, ahead of the cart along its heading, ending at what the sensor sees
   G.zone.visible = G.zoneEdge.visible = vm.zone;
   if (vm.zone) {
     const hx = sx + rTrue * cy, hy = sy + rTrue * sy0;          // where the beam meets the wall
@@ -853,7 +853,7 @@ function buildPanel() {
     else if (c.type === 'select') h += `<div class="ctl"><label for="${id}">${c.label}</label><select id="${id}" data-k="${c.k}">${c.options.map(([v, t]) => `<option value="${v}"${p[c.k] === v ? ' selected' : ''}>${t}</option>`).join('')}</select><span></span></div>`;
     else if (c.type === 'check') h += `<div class="ctl chk"><label for="${id}"><input type="checkbox" id="${id}" data-k="${c.k}"${p[c.k] ? ' checked' : ''}>${c.label}</label></div>`;
   }
-  if (L.presets) h += `<p class="note" style="margin-bottom:0">Example set-ups (speed · stop_distance):</p><div class="btnrow presets" role="group" aria-label="Example set-ups">${L.presets.map((r, i) => `<button type="button" data-preset="${i}">${r.label}</button>`).join('')}</div>`;
+  if (L.presets) h += `<p class="note" style="margin-bottom:0">Example set-ups (speed · min_gap):</p><div class="btnrow presets" role="group" aria-label="Example set-ups">${L.presets.map((r, i) => `<button type="button" data-preset="${i}">${r.label}</button>`).join('')}</div>`;
   if (L.buttons) h += `<div class="btnrow">${L.buttons.map(b => `<button type="button" class="${b.cls || ''}" data-act="${b.id}">${b.label}</button>`).join('')}</div>`;
   bodyEl.innerHTML = h;
   bodyEl.querySelectorAll('[data-k]').forEach(el => {
@@ -888,7 +888,7 @@ function selectLab(k, user) {
 }
 function restart() { newSim(state.lab, state.params[state.lab], state.seed); setCaption(null); updateUI(true); drawAll(); }
 
-// ---------- readouts (measured in the simulation; no worked answers)
+// ---------- readouts (from the simulation)
 function row(dt, dd, cls = '') { return `<div class="${cls}"><dt>${dt}</dt><dd>${dd}</dd></div>`; }
 function resultText() {
   if (!S) return null;
@@ -925,18 +925,18 @@ function updateUI(force) {
     }
   } else if (state.lab === 'qos') {
     const comp = cfg.safety.compatible;
-    ro.push(row('QoS match', comp ? 'compatible ✓' : 'NOT compatible ✗', comp ? 'good' : 'bad'), row('/range at safety_stop', `${S.rxCount} msgs`, S.rxCount ? 'good' : 'bad'));
-    ro.push(row('safety_stop', S.stopping ? (S.reason === 'timeout' ? 'STOP: /range missing' : 'STOP: obstacle') : 'letting it drive', S.stopping ? 'bad' : ''), row('Result', S.crashed ? 'HIT THE WALL' : S.stopped ? (S.reason === 'timeout' ? 'stopped (timeout)' : `gap ${cm(S.stopGap)}`) : (S.stopping && !S.moved ? 'held still' : '…'), S.crashed ? 'bad' : 'good'));
+    ro.push(row('QoS match', comp ? 'compatible ✓' : 'NOT compatible ✗', comp ? 'good' : 'bad'), row('/range at stop_guard', `${S.rxCount} msgs`, S.rxCount ? 'good' : 'bad'));
+    ro.push(row('stop_guard', S.stopping ? (S.reason === 'timeout' ? 'STOP: /range missing' : 'STOP: obstacle') : 'letting it drive', S.stopping ? 'bad' : ''), row('Result', S.crashed ? 'HIT THE WALL' : S.stopped ? (S.reason === 'timeout' ? 'stopped (timeout)' : `gap ${cm(S.stopGap)}`) : (S.stopping && !S.moved ? 'held still' : '…'), S.crashed ? 'bad' : 'good'));
     const pubR = p.pub.toUpperCase(), subR = p.sub.toUpperCase();
     extra = `<pre class="term">$ ros2 topic info -v /range
 Publisher count: 1
-  Node name: cart_base      Reliability: ${pubR}
+  Node name: base_driver      Reliability: ${pubR}
 Subscription count: 1
-  Node name: safety_stop    Reliability: ${subR}${comp ? '' : `
-<span class="w">[WARN] [safety_stop]: New publisher discovered on topic '/range',
+  Node name: stop_guard    Reliability: ${subR}${comp ? '' : `
+<span class="w">[WARN] [stop_guard]: New publisher discovered on topic '/range',
   offering incompatible QoS. No messages will be received from it.
   Last incompatible policy: RELIABILITY</span>`}${!comp && p.node === 'good' && S.stopping ? `
-<span class="w">[WARN] [safety_stop]: no valid /range for ${fmt(p.timeout, 2)} s</span>` : ''}</pre>`;
+<span class="w">[WARN] [stop_guard]: no valid /range for ${fmt(p.timeout, 2)} s</span>` : ''}</pre>`;
   } else if (state.lab === 'stop') {
     const f = stopFormula(p);
     ro.push(row('Gap left (simulation)', S.crashed ? `HIT, ${fmt(S.crashV, 2)} m/s` : S.stopped ? cm(S.stopGap) : '…', S.crashed ? 'bad' : S.stopped ? 'good' : ''), row('Top speed reached', `${fmt(S.maxV, 2)} m/s`));
@@ -957,7 +957,7 @@ Subscription count: 1
     const below = n ? win.filter(s => s.r < p.sd).length / n : NaN;
     const dur = Math.max(1, Math.min(S.t, 60));
     ro.push(row('Readings (last 10 s)', `${n}`), row('Mean reading', `${fmt(mean, 3)} m`));
-    ro.push(row('Measured spread (std)', `${fmt(sd, 3)} m`), row('Readings below stop_distance', `${fmt(below * 100, 1)} %`, below > 0 ? 'bad' : 'good'));
+    ro.push(row('Measured spread (std)', `${fmt(sd, 3)} m`), row('Readings below min_gap', `${fmt(below * 100, 1)} %`, below > 0 ? 'bad' : 'good'));
     ro.push(row('False stops', `${S.falseStops}`, S.falseStops ? 'bad' : 'good'), row('False stops per minute', fmt(S.falseStops / dur * 60, 0), S.falseStops ? 'bad' : 'good'));
   }
   $('readout').innerHTML = ro.join('');
@@ -970,7 +970,7 @@ function updateHUD() {
   if (!S) return;
   const raw = S.lastRaw == null ? '—' : (S.lastRaw > TOF.maxR ? 'out of range' : fmt(S.lastRaw, 3) + ' m');
   h.innerHTML = `t ${fmt(S.t, 2)} s · v <b>${fmt(S.v, 2)}</b> m/s · /range <b>${raw}</b><br>` +
-    `safety_stop: ${!cfg.safety.enabled ? 'off' : S.frozen ? 'dead (laptop frozen)' : S.stopping ? `<span class="stop">STOP${S.reason === 'timeout' ? ' (/range missing)' : ''}</span>` : 'driving'}` +
+    `stop_guard: ${!cfg.safety.enabled ? 'off' : S.frozen ? 'dead (laptop frozen)' : S.stopping ? `<span class="stop">STOP${S.reason === 'timeout' ? ' (/range missing)' : ''}</span>` : 'driving'}` +
     (S.lab === 'watchdog' ? ` · watchdog ${cfg.cart.watchdog ? (S.wdTripped ? '<span class="stop">TRIPPED</span>' : 'armed') : 'OFF'}` : '');
 }
 
@@ -1023,8 +1023,8 @@ function drawChart() {
     const xt = []; for (let x = 0; x <= g0 + 1e-9; x += g0 > 1.5 ? 0.5 : 0.25) xt.push(x);
     // x axis: gap to the wall, decreasing to the right
     const { X, Y } = ax(g0, 0, 0, vmax, 'gap to wall (m) →', 'v (m/s)', xt, [0, vmax > 0.6 ? 0.5 : 0.2, vmax > 0.6 ? 1.0 : 0.4].filter(v => v <= vmax));
-    if (S.lab === 'stop') { const f = stopFormula(p); vline(p.sd, X, C.accent, 'stop_distance'); if (f.gap > 0) vline(f.gap, X, C.odom, 'formula', true); }
-    if (S.lab === 'qos') vline(0.30, X, C.accent, 'stop_distance');
+    if (S.lab === 'stop') { const f = stopFormula(p); vline(p.sd, X, C.accent, 'min_gap'); if (f.gap > 0) vline(f.gap, X, C.odom, 'formula', true); }
+    if (S.lab === 'qos') vline(0.30, X, C.accent, 'min_gap');
     if (S.lab === 'watchdog') { vline(p.lossGap, X, C.accent, 'laptop freezes'); }
     line(hl.map(q => [q.gap, q.v]), X, Y, C.primary, 2.2);
   } else if (S.lab === 'drift') {
@@ -1037,7 +1037,7 @@ function drawChart() {
     const { X, Y } = ax(t0, t1, ylo, yhi, 't (s)', '/range readings (m)', [Math.ceil(t0), Math.ceil(t0) + 1, Math.ceil(t0) + 2, Math.ceil(t0) + 3].filter(x => x <= t1), [ylo, p.sd, p.d, yhi].map(v => Math.round(v * 100) / 100));
     g.strokeStyle = C.accent; g.setLineDash([5, 3]); g.beginPath(); g.moveTo(pad.l, Y(p.sd)); g.lineTo(pad.l + W, Y(p.sd)); g.stroke();
     g.strokeStyle = C.muted; g.beginPath(); g.moveTo(pad.l, Y(p.d)); g.lineTo(pad.l + W, Y(p.d)); g.stroke(); g.setLineDash([]);
-    g.fillStyle = C.accent; g.fillText('stop_distance', pad.l + 4, Y(p.sd) + 12); g.fillStyle = C.muted; g.fillText('true d', pad.l + 4, Y(p.d) - 4);
+    g.fillStyle = C.accent; g.fillText('min_gap', pad.l + 4, Y(p.sd) + 12); g.fillStyle = C.muted; g.fillText('true d', pad.l + 4, Y(p.d) - 4);
     for (const s of S.samples) {
       if (s.tMeas < t0) continue;
       const yv = clamp(s.r, ylo, yhi); g.fillStyle = s.r < p.sd ? C.accent : C.primary;

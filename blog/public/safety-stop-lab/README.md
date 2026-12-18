@@ -2,7 +2,7 @@
 
 An interactive page that the blog serves as a static file at `/lab-to-prod/safety-stop-lab/`.
 A small two-wheel cart drives at a wall in a 5.0 × 3.4 m room. A distance sensor feeds a
-`safety_stop` rule that stops the cart when the reading drops below `stop_distance`. Six labs: sensor rate
+`stop_guard` rule that stops the cart when the reading drops below `min_gap`. Six labs: sensor rate
 and data age, a watchdog in the cart firmware, QoS mismatch, stopping distance, odometry drift from wheel
 slip, and sensor noise. Change a setting, run the cart and read the gap that is left.
 
@@ -16,13 +16,13 @@ Astro copies this folder from `blog/public/` into `dist/` unchanged.
 
 ## Toy model: what it is not
 
-- It is not ROS and not Gazebo. The names `safety_stop`, `/range` and `/cmd_vel` only mirror a typical
+- It is not ROS and not Gazebo. The names `stop_guard`, `/range` and `/cmd_vel` only mirror a typical
   ROS 2 set-up. There is no DDS, no real QoS negotiation and no message serialisation.
 - Braking is a constant deceleration `a`. There is no tyre, motor or floor model.
 - Physics runs in a fixed 1 ms step. The sensor is sampled at its rate and each reading waits in a latency queue.
 - Sensor noise comes from a seeded random generator (seed 7), so a rerun gives the same result.
 - The cart uses generic values: wheel radius 0.04 m, wheel base 0.20 m, body 0.24 × 0.17 m, distance sensor
-  0.12 m ahead of the centre, range 0.03-2.0 m. They describe no real kit.
+  0.12 m ahead of the centre, range 0.05-2.5 m. They describe no real kit.
 - The "formula" readouts use the worst case `d_stop = v·t_react + v²/(2a)` with `t_react = T + L + 5 ms`.
 
 ## Check the numbers
