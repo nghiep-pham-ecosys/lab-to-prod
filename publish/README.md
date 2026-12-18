@@ -299,7 +299,9 @@ uv run --with-requirements tools/requirements.txt python -m publish.record_manua
 
 `check` exits 1 when the post is already recorded. `record` refuses a second entry for the same key and channel.
 For X and LinkedIn, `record` takes the post time from the id in the URL (an X status id and a LinkedIn activity id
-hold their creation time), so `--at` can be left out; an `--at` more than 10 minutes from that time is refused.
+hold their creation time; the LinkedIn copy-link shape `/posts/<slug>-activity-<id>-<suffix>` works too), so `--at`
+can be left out; an `--at` more than 10 minutes from that time is refused, and an X or LinkedIn link with no such id
+needs `--at`.
 
 Each morning, `python tools/post_status.py --fetch` lists every channel of the last 7 days' posts against the record
 on the `publish-state` branch and exits 1 on a gap, with the next step for each one.

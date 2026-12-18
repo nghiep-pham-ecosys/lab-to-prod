@@ -16,15 +16,20 @@ def result(*items):
 
 
 class FakeGh:
-    def __init__(self, runs=(), results=None, manifest=None):
+    def __init__(self, runs=(), results=None, manifest=None, other=None, state=None):
         self._runs = list(runs)
+        self._other = other or {}
+        self._state = state or {}
         self._results = results or {}
         self._manifest = manifest or {"items": [{"key": "a"}]}
         self.dispatched = []
         self.watched = []
 
-    def runs(self, since=None):
-        return self._runs
+    def runs(self, since=None, workflow=yd.WORKFLOW):
+        return self._runs if workflow == yd.WORKFLOW else self._other.get(workflow, [])
+
+    def state(self):
+        return self._state
 
     def results(self, run_id):
         return self._results.get(run_id, [])
@@ -99,3 +104,34 @@ def test_pacific_day_and_counting():
 def test_gh_runs_without_a_session_token():
     env = yd.gh_env({"GH_TOKEN": "t", "GITHUB_TOKEN": "u", "PATH": "/bin"})
     assert env == {"PATH": "/bin"}
+
+
+def test_group_workflows_reads_the_concurrency_group(tmp_path):
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "youtube-metadata.yml").write_text("concurrency:\n  group: youtube-upload\n  cancel-in-progress: false\n")
+    (wf / "metrics.yml").write_text("concurrency:\n  group: metrics\n")
+    (wf / "plain.yml").write_text("concurrency: youtube-upload\n")
+    assert yd.group_workflows(tmp_path) == ["plain.yml", "youtube-metadata.yml", "youtube-upload.yml"]
+    assert "youtube-metadata.yml" in yd.group_workflows(ROOT)
+
+
+def test_refuses_while_a_metadata_run_in_the_same_group_is_queued(tmp_path, capsys):
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "youtube-metadata.yml").write_text("concurrency:\n  group: youtube-upload\n")
+    gh = FakeGh(other={"youtube-metadata.yml": [{"databaseId": 11, "status": "queued"}]})
+    assert run(gh, "--tag", "yt-demo-en", "--go", tmp_path=tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "youtube-metadata.yml run is not finished: 11 (queued)" in out
+    assert gh.dispatched == []
+
+
+def test_post_shorts_in_the_state_count_towards_the_limit(tmp_path, capsys):
+    state = {f"2026-12-0{i}": {"youtube": {"id": f"s{i}", "at": "2026-12-03T18:00:00+00:00"}} for i in range(1, 10)}
+    state["2026-11-30"] = {"youtube": {"id": "old", "at": "2026-12-02T18:00:00+00:00"}}
+    gh = FakeGh(runs=[{"databaseId": 5, "status": "completed"}],
+                results={5: [result(("s1", "2026-12-03T18:00:00Z"), ("v9", "2026-12-03T18:30:00Z"))]},
+                manifest={"items": [{"key": "a"}]}, state=state)
+    assert run(gh, "--tag", "yt-demo-en", tmp_path=tmp_path) == 1   # 9 Shorts + v9 (s1 once) + 1 > 10
+    assert "10 done, 1 in this batch" in capsys.readouterr().out

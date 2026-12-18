@@ -25,21 +25,21 @@ def test_check_then_record_then_check_again(tmp_path, capsys):
 
 
 def test_record_twice_changes_nothing(tmp_path):
-    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "linkedin", "--url", URL) == 0
+    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "linkedin", "--url", URL, "--at", "2026-11-16T08:30+07:00") == 0
     before = (tmp_path / "published.json").read_text()
     assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "linkedin",
-               "--url", "https://www.linkedin.com/feed/update/other") == 1
+               "--url", "https://www.linkedin.com/feed/update/other", "--at", "2026-11-16T08:30+07:00") == 1
     assert (tmp_path / "published.json").read_text() == before
 
 
 def test_other_channel_same_key_is_separate(tmp_path):
-    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "x", "--url", URL) == 0
+    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "x", "--url", URL, "--at", "2026-11-16T08:30+07:00") == 0
     assert run(tmp_path, "check", "--key", "2026-11-16", "--channel", "linkedin") == 0
 
 
 def test_keeps_existing_api_records(tmp_path):
     (tmp_path / "published.json").write_text(json.dumps({"2026-11-16": {"telegram": {"id": 5, "url": "https://t.me/c/5", "at": "x"}}}))
-    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "x", "--url", URL) == 0
+    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "x", "--url", URL, "--at", "2026-11-16T08:30+07:00") == 0
     data = json.loads((tmp_path / "published.json").read_text())
     assert set(data["2026-11-16"]) == {"telegram", "x"}
 
@@ -94,3 +94,23 @@ def test_time_from_id_ignores_other_channels_and_bad_ids():
     assert rm.time_from_id("x", "https://example.com/", "abc") is None
     sid = _snowflake("2026-12-01T00:00:00+00:00", rm.X_EPOCH_MS)
     assert rm.time_from_id("x", "https://example.com/", sid).isoformat() == "2026-12-01T00:00:00+00:00"
+
+
+def test_linkedin_copy_link_shape_holds_the_time(tmp_path):
+    aid = _snowflake("2026-12-16T01:15:00+00:00", 0)
+    url = f"https://www.linkedin.com/posts/example-person_some-slug-activity-{aid}-AbCd?utm_source=share"
+    assert rm.time_from_id("linkedin", url).isoformat() == "2026-12-16T01:15:00+00:00"
+    assert run(tmp_path, "record", "--key", "2026-12-16", "--channel", "linkedin", "--url", url) == 0
+    entry = json.loads((tmp_path / "published.json").read_text())["2026-12-16"]["linkedin"]
+    assert entry["at"] == "2026-12-16T01:15:00+00:00"
+
+
+def test_x_or_linkedin_link_without_a_time_needs_at(tmp_path, capsys):
+    for channel, url in (("x", "https://x.com/example/status/1"),
+                         ("linkedin", "https://www.linkedin.com/feed/update/other")):
+        assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", channel, "--url", url) == 2
+        assert "give --at" in capsys.readouterr().err
+    assert not (tmp_path / "published.json").exists()
+    # other channels still default to now
+    assert run(tmp_path, "record", "--key", "2026-11-16", "--channel", "facebook",
+               "--url", "https://www.facebook.com/1/posts/2") == 0

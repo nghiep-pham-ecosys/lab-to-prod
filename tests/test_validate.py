@@ -477,3 +477,33 @@ def test_missing_pillow_stops_the_run_at_once(repo, monkeypatch, capsys):
     monkeypatch.setattr(v.importlib.util, "find_spec", lambda name, *a: None if name == "PIL" else real(name, *a))
     assert v.main(["--root", str(repo), "--week", "2026-W99"]) == 1
     assert "Pillow not installed" in capsys.readouterr().out
+
+
+def test_edit_before_the_post_day_warns_about_scheduled_copies(repo):
+    folder = add_post(repo)
+    git_repo(repo)
+    (folder / "post.md").write_text(post_text(telegram="a fix before the day"))
+    rep = v.validate(repo, base="HEAD", now=BEFORE)
+    assert rep.errors == []
+    assert any("facebook" in w and "reschedule it by hand" in w for w in rep.warnings)
+
+
+def test_a_branch_behind_main_is_compared_with_the_merge_base(repo):
+    folder = add_post(repo)
+    g = git_repo(repo)
+    g("branch", "lane")
+    # main moves on: the post gets a pre-day fix there
+    (folder / "post.md").write_text(post_text(telegram="fixed on main before the day"))
+    g("commit", "--quiet", "-am", "main fix")
+    g("checkout", "--quiet", "lane")
+    # the lane has not touched the post; against main's tip it would look edited
+    assert v.validate(repo, base="main", now=AFTER).errors == []
+    # an edit on the lane itself is still caught
+    (folder / "post.md").write_text(post_text(telegram="a quiet edit on the lane"))
+    assert any("is live since" in e for e in v.validate(repo, base="main", now=AFTER).errors)
+
+
+def test_help_names_the_merge_base(capsys):
+    with pytest.raises(SystemExit):
+        v.main(["--help"])
+    assert "merge base" in capsys.readouterr().out

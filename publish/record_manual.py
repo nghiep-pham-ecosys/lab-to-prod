@@ -9,9 +9,10 @@ Usage:
 
 Before a hand post, `check` must say "not posted yet" and the live profile must not show the post. Right after it,
 `record` with the live URL. For X and LinkedIn the post time is read from the id in the URL (or --id): X status ids
-and LinkedIn activity ids hold their creation time. --at may be left out there; when it is given and differs from
-that time by more than MAX_SKEW, the record is refused (a record made later with --at = now reads as a late post).
-For other channels --at defaults to now.
+and LinkedIn activity ids hold their creation time (status URLs, feed/update/urn:li:activity URLs and the copy-link
+shape /posts/<slug>-activity-<id>-<suffix>). --at may be left out there; when it is given and differs from that time
+by more than MAX_SKEW, the record is refused (a record made later with --at = now reads as a late post). An x or
+linkedin link with no id that holds a time needs --at. For other channels --at defaults to now.
 
 KEY is the post date for repo posts (2026-11-16), `article:<slug>` for articles, or a stable slug for posts
 made outside the weekly folders (for example `notes:en-4-agent-loop`).
@@ -33,6 +34,8 @@ X_EPOCH_MS = 1288834974657          # Twitter snowflake epoch, 2010-11-04
 MAX_SKEW = dt.timedelta(minutes=10)
 _X_URL = re.compile(r"^https://(?:www\.|mobile\.)?(?:x|twitter)\.com/[^/]+/status/(\d{6,20})")
 _LINKEDIN_URL = re.compile(r"urn(?::|%3A)li(?::|%3A)(?:activity|share|ugcPost)(?::|%3A)(\d{6,20})", re.IGNORECASE)
+_LINKEDIN_COPY_LINK = re.compile(r"linkedin\.com/posts/[^/?#]*-activity-(\d{6,20})(?:-[^/?#]*)?", re.IGNORECASE)
+TIMED_CHANNELS = ("x", "linkedin")   # their post ids hold the post time
 CHANNELS = ("x", "linkedin", "facebook", "telegram", "youtube", "devto", "hashnode", "threads", "bluesky")
 _KEY = re.compile(r"^[a-z0-9][a-z0-9:._-]{2,80}$")
 
@@ -43,7 +46,7 @@ def time_from_id(channel: str, url: str, post_id: str = "") -> dt.datetime | Non
         m = _X_URL.match(url)
         raw, offset = (m.group(1) if m else post_id), X_EPOCH_MS
     elif channel == "linkedin":
-        m = _LINKEDIN_URL.search(url) or _LINKEDIN_URL.search(post_id)
+        m = _LINKEDIN_URL.search(url) or _LINKEDIN_COPY_LINK.search(url) or _LINKEDIN_URL.search(post_id)
         raw, offset = (m.group(1) if m else post_id), 0
     else:
         return None
@@ -97,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"already recorded {args.key} on {args.channel}: {existing.get('url', '?')} (nothing changed)")
         return 1
     from_id = time_from_id(args.channel, args.url, args.id)
+    if args.channel in TIMED_CHANNELS and not from_id and not args.at:
+        print(f"no post time in this {args.channel} link or --id; give --at with the time of the post "
+              "(recording now would date it to the time of recording)", file=sys.stderr)
+        return 2
     try:
         when = dt.datetime.fromisoformat(args.at) if args.at else (from_id or dt.datetime.now(dt.timezone.utc))
     except ValueError:

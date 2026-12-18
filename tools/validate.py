@@ -8,7 +8,10 @@ Usage:
     python tools/validate.py --base origin/main   # also refuse edits to posts that are already live
 
 A live post (status published, or approved with its post day reached) is never edited: post.md, image.png and the
-Short files stay as they were on the base ref. A correction goes into correction.md in the same folder.
+Short files stay as they were on the base. A correction goes into correction.md in the same folder. The base is
+`git merge-base <ref> HEAD` when there is one (so a branch behind main is not blamed for main's newer commits),
+else <ref> itself; CI passes HEAD^1, the first parent of the pull request's merge commit. A merged approved post
+changed before its day gets a warning: Facebook and YouTube copies scheduled at merge keep the old text.
 The run stops at once when Pillow is missing, so a run with the wrong python never reports a false "0 errors".
 
 Exit code 1 when there is at least one error. Warnings never fail the run.
@@ -659,8 +662,18 @@ def _git_out(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
 
 
+def resolve_base(root: Path, base: str) -> str | None:
+    """The commit to compare with: the merge base of `base` and HEAD when there is one, else `base`. None if unknown."""
+    if _git_out(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0:
+        return None
+    mb = _git_out(root, "merge-base", base, "HEAD")
+    if mb.returncode == 0 and mb.stdout.strip():
+        return mb.stdout.strip()
+    return _git_out(root, "rev-parse", f"{base}^{{commit}}").stdout.strip()
+
+
 def changed_paths(root: Path, base: str) -> list[str] | None:
-    """Paths under content/ that differ from the base ref (tracked changes and new files). None if base is unknown."""
+    """Paths under content/ that differ from a base commit (tracked changes and new files). None if base is unknown."""
     if _git_out(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0:
         return None
     diff = _git_out(root, "diff", "--name-only", base, "--", "content")
@@ -671,10 +684,13 @@ def changed_paths(root: Path, base: str) -> list[str] | None:
 def check_live_posts(root: Path, base: str, rep: Report, now: dt.datetime | None = None) -> None:
     """Fail every change to the files of a post that was already live on the base ref."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    paths = changed_paths(root, base)
+    ref = base
+    base = resolve_base(root, ref)
+    paths = changed_paths(root, base) if base else None
     if paths is None:
-        rep.error(base, f"base ref {base!r} not found; fetch it before checking live posts")
+        rep.error(ref, f"base ref {ref!r} not found; fetch it before checking live posts")
         return
+    warned: set[str] = set()
     seen: dict[str, dict | None] = {}
     for path in paths:
         m = _POST_PATH.match(path)
@@ -691,6 +707,12 @@ def check_live_posts(root: Path, base: str, rep: Report, now: dt.datetime | None
         if meta is not None and is_live(meta, now):
             rep.error(path, f"{m.group(2)} is live since {meta.get('date')}; a live post is not edited. "
                             "Put the fix in correction.md in the same folder")
+        elif meta is not None and meta.get("status") == "approved" and folder not in warned:
+            warned.add(folder)
+            scheduled = [c for c in ("facebook", "youtube") if c in (meta.get("channels") or [])]
+            if scheduled:
+                rep.warn(folder, f"approved post changed before its day: the {' and '.join(scheduled)} copy was "
+                                 "scheduled at merge and keeps the old text; reschedule it by hand")
 
 
 def missing_modules() -> list[str]:
@@ -745,7 +767,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--week", help="only check post folders of this ISO week, e.g. 2026-W47")
     ap.add_argument("--check-links", action="store_true", help="require every source link to answer HTTP 200")
-    ap.add_argument("--base", help="git ref to compare with: posts that were live there may not change")
+    ap.add_argument("--base", help="git ref to compare with (its merge base with HEAD when there is one, else the "
+                                   "ref itself): posts that were live there may not change")
     ap.add_argument("--root", type=Path, default=ROOT)
     args = ap.parse_args(argv)
     missing = missing_modules()
