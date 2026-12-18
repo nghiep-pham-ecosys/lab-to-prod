@@ -75,7 +75,9 @@ the failing lines in the run output.
 - Commits: `type: description`, lower case, imperative. Never `Fixes`, `Closes` or `Resolves`.
 - PR body as in draft-week step 10: a table of the posts (date, series, title, judge mean), the images, the Shorts,
   the article title, what was left out and why, anything the author must decide, and the lines
-  "Minutes I spent reviewing: __" and "Edits I had to make: __".
+  "Minutes I spent reviewing: __" and "Edits I had to make: __". End the body with the line `Provenance: own work`
+  on its own, as plain text, before the `Refs` line: the merge tool refuses a PR to this public repo without exactly
+  one such line.
 - One PR per run.
 
 ## 6. Never
