@@ -757,6 +757,12 @@
       "photo_id": "122115060183556480",
       "scheduled_for": "2026-12-18T08:30:00+07:00",
       "url": "https://www.facebook.com/122115060183556480"
+    },
+    "linkedin": {
+      "at": "2026-12-18T01:15:37+00:00",
+      "comment": true,
+      "id": "urn:li:share:7539498578877247488",
+      "url": "https://www.linkedin.com/feed/update/urn:li:share:7539498578877247488/"
     }
   },
   "article:build-log-1-how-the-lab-to-prod-pipeline-runs": {
