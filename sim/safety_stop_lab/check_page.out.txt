@@ -1,0 +1,298 @@
+# Safety-stop lab: numbers from sim/safety_stop_lab/check_page.js (seed 7, 1 ms step)
+## main case: v 0.9 m/s, stop_distance 0.60 m, 30 Hz, 20 ms
+a 1.0 m/s2: stop, gap 17.3 cm | formula worst-case gap 14.2 cm (reaction 5.3 cm + braking 40.5 cm)
+a 0.8 m/s2: stop, gap 7.1 cm | formula worst-case gap 4.1 cm (reaction 5.3 cm + braking 50.6 cm)
+a 0.7 m/s2: CRASH at 0.04 m/s | formula worst-case gap -3.1 cm (reaction 5.3 cm + braking 57.9 cm)
+## braking share of the stopping distance (30 Hz, 20 ms, a 1.0 m/s2)
+v 0.3 m/s: t_react 58.3 ms, reaction 1.7 cm, braking 4.5 cm, braking share 72 %
+v 0.9 m/s: t_react 58.3 ms, reaction 5.3 cm, braking 40.5 cm, braking share 89 %
+## slow sensor: v 0.9 m/s, stop_distance 0.60 m, a 1.0 m/s2, 10 Hz + 100 ms
+sensor delay only: stop, gap 1.1 cm | t_react 205 ms, formula worst-case gap 1 cm
+stop command also delayed: CRASH at 0.40 m/s | t_react 305 ms, formula worst-case gap -8 cm
+## all results (JSON)
+{
+ "mainCase": [
+  {
+   "a": 1,
+   "sim": "stop, gap 17.3 cm",
+   "formulaGapCm": 14.2,
+   "reactCm": 5.3,
+   "brakeCm": 40.5
+  },
+  {
+   "a": 0.8,
+   "sim": "stop, gap 7.1 cm",
+   "formulaGapCm": 4.1,
+   "reactCm": 5.3,
+   "brakeCm": 50.6
+  },
+  {
+   "a": 0.7,
+   "sim": "CRASH at 0.04 m/s",
+   "formulaGapCm": -3.1,
+   "reactCm": 5.3,
+   "brakeCm": 57.9
+  }
+ ],
+ "brakeShare": [
+  {
+   "v": 0.3,
+   "tReactMs": 58.3,
+   "reactCm": 1.7,
+   "brakeCm": 4.5,
+   "brakeSharePct": 72
+  },
+  {
+   "v": 0.9,
+   "tReactMs": 58.3,
+   "reactCm": 5.3,
+   "brakeCm": 40.5,
+   "brakeSharePct": 89
+  }
+ ],
+ "slowSensor": [
+  {
+   "twoWay": false,
+   "sim": "stop, gap 1.1 cm",
+   "tReactMs": 205,
+   "formulaGapCm": 1
+  },
+  {
+   "twoWay": true,
+   "sim": "CRASH at 0.40 m/s",
+   "tReactMs": 305,
+   "formulaGapCm": -8
+  }
+ ],
+ "examples": [
+  {
+   "p": {
+    "v": 0.3,
+    "sd": 0.25,
+    "rate": 30,
+    "latency": 20
+   },
+   "sim": "stop, gap 19.7 cm",
+   "trigCm": 24.2,
+   "reactCm": 1.7,
+   "brakeCm": 4.5,
+   "formulaGapCm": 18.8,
+   "trMs": 58.3
+  },
+  {
+   "p": {
+    "v": 0.6,
+    "sd": 0.25,
+    "rate": 30,
+    "latency": 20
+   },
+   "sim": "stop, gap 4.5 cm",
+   "trigCm": 22.4,
+   "reactCm": 3.5,
+   "brakeCm": 18,
+   "formulaGapCm": 3.5,
+   "trMs": 58.3
+  },
+  {
+   "p": {
+    "v": 0.6,
+    "sd": 0.4,
+    "rate": 30,
+    "latency": 20
+   },
+   "sim": "stop, gap 19.5 cm",
+   "trigCm": 37.4,
+   "reactCm": 3.5,
+   "brakeCm": 18,
+   "formulaGapCm": 18.5,
+   "trMs": 58.3
+  },
+  {
+   "p": {
+    "v": 0.9,
+    "sd": 0.6,
+    "rate": 30,
+    "latency": 20
+   },
+   "sim": "stop, gap 17.3 cm",
+   "trigCm": 57.7,
+   "reactCm": 5.3,
+   "brakeCm": 40.5,
+   "formulaGapCm": 14.2,
+   "trMs": 58.3
+  },
+  {
+   "p": {
+    "v": 0.9,
+    "sd": 0.6,
+    "rate": 10,
+    "latency": 100
+   },
+   "sim": "stop, gap 1.1 cm",
+   "trigCm": 41.6,
+   "reactCm": 18.5,
+   "brakeCm": 40.5,
+   "formulaGapCm": 1,
+   "trMs": 205
+  }
+ ],
+ "terms": [
+  {
+   "v": 0.3,
+   "reactCm": 1.7,
+   "brakeCm": 4.5,
+   "brakeShare": 72
+  },
+  {
+   "v": 0.6,
+   "reactCm": 3.5,
+   "brakeCm": 18,
+   "brakeShare": 84
+  },
+  {
+   "v": 0.9,
+   "reactCm": 5.3,
+   "brakeCm": 40.5,
+   "brakeShare": 89
+  },
+  {
+   "v": 1.2,
+   "reactCm": 7,
+   "brakeCm": 72,
+   "brakeShare": 91
+  }
+ ],
+ "aSweep": [
+  {
+   "v": 0.6,
+   "sd": 0.25,
+   "rows": [
+    {
+     "a": 1.2,
+     "sim": "stop, gap 7.5 cm"
+    },
+    {
+     "a": 1,
+     "sim": "stop, gap 4.5 cm"
+    },
+    {
+     "a": 0.8,
+     "sim": "CRASH at 0.02 m/s"
+    },
+    {
+     "a": 0.7,
+     "sim": "CRASH at 0.21 m/s"
+    },
+    {
+     "a": 0.6,
+     "sim": "CRASH at 0.30 m/s"
+    },
+    {
+     "a": 0.5,
+     "sim": "CRASH at 0.37 m/s"
+    }
+   ]
+  },
+  {
+   "v": 0.9,
+   "sd": 0.6,
+   "rows": [
+    {
+     "a": 1.2,
+     "sim": "stop, gap 24.0 cm"
+    },
+    {
+     "a": 1,
+     "sim": "stop, gap 17.3 cm"
+    },
+    {
+     "a": 0.8,
+     "sim": "stop, gap 7.1 cm"
+    },
+    {
+     "a": 0.7,
+     "sim": "CRASH at 0.04 m/s"
+    },
+    {
+     "a": 0.6,
+     "sim": "CRASH at 0.34 m/s"
+    },
+    {
+     "a": 0.5,
+     "sim": "CRASH at 0.48 m/s"
+    }
+   ]
+  }
+ ],
+ "aCrash": [
+  {
+   "v": 0.6,
+   "sd": 0.25,
+   "largestCrashingA": 0.8
+  },
+  {
+   "v": 0.9,
+   "sd": 0.6,
+   "largestCrashingA": 0.7
+  }
+ ],
+ "watchdog": [
+  "off: CRASH at 0.40 m/s",
+  "on 0.5 s: stop, gap 35.9 cm",
+  "on 0.5 s, 0.8 m/s: CRASH at 0.40 m/s"
+ ],
+ "qos": [
+  "best_effort->reliable bad: CRASH rx=0 reason=",
+  "best_effort->reliable good: stop gap 145.2 cm rx=0 reason=timeout",
+  "reliable->best_effort bad: stop gap 24.4 cm rx=186 reason=obstacle"
+ ],
+ "drift": [
+  {
+   "slip": 3,
+   "heading": "encoder",
+   "done": true,
+   "t": 39.4,
+   "errCm": 32.8
+  },
+  {
+   "slip": 3,
+   "heading": "gyro",
+   "done": true,
+   "t": 39.5,
+   "errCm": 0
+  },
+  {
+   "slip": 1,
+   "heading": "encoder",
+   "done": true,
+   "t": 39.4,
+   "errCm": 11.6
+  },
+  {
+   "slip": 0,
+   "heading": "encoder",
+   "done": true,
+   "t": 39.4,
+   "errCm": 0
+  }
+ ],
+ "noise": [
+  {
+   "filter": "none",
+   "falseStops10s": 11
+  },
+  {
+   "filter": "median3",
+   "falseStops10s": 0
+  },
+  {
+   "filter": "two",
+   "falseStops10s": 0
+  }
+ ]
+}
+360px scrollWidth/clientWidth [360,360] OK
+dark body background rgb(19, 21, 17)
+webgl true
+network requests (non-file) []
+console errors []
