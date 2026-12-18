@@ -1,0 +1,57 @@
+{
+  "week": "2026-W53",
+  "judged_at": "2026-12-18T08:16:18+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2026-12-28-cloud-p7": {
+      "sha256": "a9e00f46c2592eeece979b9eeb596a2f45cb6c555f12ff1421c1c76edc587782",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.4,
+      "notes": "Work opened: lab-to-prod PR #91 (772a81d, merged 2026-12-16T23:45Z), #92 (134e4ef, 23:47Z) and #94 (ce2a0e0, 2026-12-17T02:17Z). I read each one with gh pr view and gh pr diff. All three merged on 17 Dec in Asia/Ho_Chi_Minh, so the work dates are fine, and the post's idea is in those changes. What I checked myself: (1) The PR #91 diff adds a gitleaks job with fetch-depth 0, plus ci-result with needs [validate, gitleaks] and all(.result == success), plus pr-title.yml. The gitleaks CI log on PR #92 says '151 commits scanned ... no leaks found', so 151 is correct. That count covers all refs, not main alone (main has 61). (2) PR #92's check runs started at 23:45:15Z, after #91 merged at 23:45:04Z. So 'went through that gate, green' is true for #92, and gh pr checks 94 is green too, with a blog build check. (3) The PR #92 lockfile moves remotion and its packages from 4.0.543 to 4.0.550 and adds the semver override. The Dependabot alerts API shows 6 alerts fixed at the #92 merge time: cross-spawn critical, cross-spawn high x2, ws high, terser medium, semver medium. That matches 1 critical, 3 high, 2 medium. Alert #1 (fast-xml-parser, medium) was fixed at the #94 merge. (4) Alerts 5, 6 and 7 (css-what, medium) are still open. Their first patched version is 8.1.0 (GHSA-4x64, -2xp8, -9j36). npm shows the latest svgo is 4.1.0 and it requires css-what ^7.0.0, and css-select ^6 also requires css-what ^7. The claim is correct today. (5) I re-ran the blog check from git archive exports of ce2a0e0^ and ce2a0e0 with node 24 and npx astro build. Running the post's own same_output.py on the two dist folders gave '56 of 56 identical'. My counts are lower because prebuild.py did not run here (no Pillow or numpy, so no OG or note PNGs), and today's build makes 43 pages because one more note is now past its date. 'Identical before and after' reproduces. I could not reproduce the exact 42 and 84. (6) same_output.py runs, its output matches same_output.expected, and it is labelled a toy example. (7) format_check and validate for W53 report 0 errors. The image is 1200x1200, the text is legible and matches the card and alt text. What is imprecise: 'Green checks say ... no secret leaked' claims too much. gitleaks only says no secret matched its rules, so write 'gitleaks found no secrets'. Also, the blog build check ran only on #94. #92 touched render/short, which is outside the blog workflow's paths. So the sentence fits the blog patch, not 'both patches'. Sources: every number traces to the author's own merged PR text, the CI log, the Dependabot API or npm, and all of these say what the post says. But the scripts that measured SSIM 0.99997 over 1,320 frames and the 84-file comparison are not committed. The repo voice rule says a measured number has its script in the repo, and here the folder only has a toy re-creation. One idea: the hook has a number, ends with a usable lesson and asks an open question. But the PR #91 detail and the css-what paragraph make parts of the post read like a changelog of three PRs. Voice: first person, short sentences, no hype, and it states its limits ('I have not looked at which pixels moved'). Banned info: only public package names, the author's public repo PRs and his own blog link appear. No employer, colleague or claude.ai link. To raise the scores: reword the gitleaks line; say 'the blog patch's CI also built the site' instead of the general claim; commit the SSIM and dist-compare scripts, or say they are not in the repo; cut the open-alerts paragraph or the PR #91 detail to tighten the single idea.",
+      "format": {
+        "linkedin": {
+          "words": 265,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 105,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            261
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "same_output.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    }
+  }
+}
