@@ -133,3 +133,39 @@ def test_card_accent_ring_sits_top_right_and_the_rule_stops_before_it(tmp_path):
     assert min(sum(p) for p in ring_side) < sum(bg) - 150
     rule = [im.getpixel((x, 144)) for x in range(990, 1030)]
     assert any(sum(p) < 500 for p in rule[:10]) and all(sum(p) > sum(bg) - 60 for p in rule[-6:])
+
+
+def test_caps_upper_cases_words_but_keeps_units_and_symbols():
+    caps = image_render.caps
+    assert caps("braking at 1.0 m/s², 5 ms callback") == "BRAKING AT 1.0 m/s², 5 ms CALLBACK"
+    assert caps("-1 dBTP ceiling") == "-1 dBTP CEILING"
+    assert caps("latency (ms)") == "LATENCY (ms)"
+    assert caps("Q = 4, meant L/s") == "Q = 4, MEANT L/s"
+    assert caps("Da = k * tau") == "Da = k * tau"
+    assert caps("10 tanks") == "10 TANKS"
+    assert caps("GraphCast, 0.25 degree grid") == "GRAPHCAST, 0.25 DEGREE GRID"
+    assert caps("a GPU job (toy)") == "A GPU JOB (TOY)"
+    assert caps("Re-rendered, don't") == "RE-RENDERED, DON'T"
+    assert caps("V = -2 m3") == "V = -2 m3"
+
+
+@pytest.mark.parametrize("layout", ["stat", "table"])
+def test_card_labels_keep_unit_case_when_drawn(tmp_path, monkeypatch, layout):
+    drawn = []
+    real_text = image_render.brand.Canvas.text
+
+    def spy(self, xy, s, *args, **kwargs):
+        drawn.append(s)
+        return real_text(self, xy, s, *args, **kwargs)
+
+    monkeypatch.setattr(image_render.brand.Canvas, "text", spy)
+    label = "stop at 1.0 m/s² in 5 ms, -1 dBTP"
+    if layout == "stat":
+        card = {**CARDS["stat"], "stat": {"value": "0.30 m", "label": label}}
+    else:
+        card = {**CARDS["table"], "rows": [[label, "toy example"], ["Plain words", "upper case"]]}
+    image_render.render(folder_with(tmp_path, card))
+    assert "STOP AT 1.0 m/s² IN 5 ms, -1 dBTP" in drawn
+    assert not any("M/S" in s or "DBTP" in s or " MS" in s for s in drawn)
+    if layout == "table":
+        assert "PLAIN WORDS" in drawn
