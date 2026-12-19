@@ -1,6 +1,6 @@
 {
   "week": "2026-W53",
-  "judged_at": "2026-12-19T06:35:40+00:00",
+  "judged_at": "2026-12-19T06:37:18+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -54,7 +54,7 @@
       }
     },
     "2026-12-30-ai-eng-p13": {
-      "sha256": "ebfdddc2d2d726ce6579ef06daf75f4787f72b956903591ba93db3fc3b40b4a9",
+      "sha256": "d749338abc560df3740a51b07b69498d01700c0c3142f3e8850503e29159a025",
       "scores": {
         "technical_accuracy": 4,
         "sources": 4,
@@ -63,10 +63,10 @@
         "no_banned_info": 5
       },
       "mean": 4.6,
-      "notes": "Work opened: ecosys PR #157 (merged 2026-12-19T06:21Z), gh pr view with its three commits (539ef4b, 3d2c437, 203db03) and gh pr diff (hooks README, _lanebrief.py, guards.md, spec). Checked: commit 1 blocked a Test command that is not a just recipe, package.json script or README/CI/justfile command, as the post says. Commit 2 'address review' moves to block-only-certain plus warn. PR body: 'three correctness passes', the block list (no Test line, missing just recipe, missing npm script, feat/fix without Checked) and 'Warns otherwise (a command no README or CI holds ...)'. Replay: PR body and README say 95 stored briefs, 24 lane briefs, 20 block (16 only for Checked, all written before the line existed; 4 for a missing Test line), none on a Test command; the post's numbers match. 'Twice ... just ci in a repo with no justfile': guards.md Seen lines (2026-11-18 and 2026-11-25). Image 1200x1200, legible, matches card and alt text. What is imprecise: 'Review pushed back: a repo may run a command in a way the hook does not read' quotes a reason the review gave, but the PR has no review comments and commit 2 does not state that reason; it is the README's reason for the warn split, so the attribution is an inference. 'Warn: any other command no README or CI holds' is simplified (the hook also reads the justfile, Makefile and package.json). Sources: every number is in the merged PR text and README, primary, but the replay cannot be reproduced by a reader: the 95 briefs and the replay script are not in a repo. One idea is clear: hook with 20 of 24, block-what-a-file-proves lesson, open question. Voice: first person, plain, no hype. Banned info: only the public ecosys repo and Claude Code are named; no day-job material. To raise: write 'In review I changed it' instead of quoting review's reason, or say the hook also reads the justfile and package.json; say the replay data is local only, or add the limit the README states (the hook checks a command exists, not that it passes).",
+      "notes": "Round 2, after a one-line wording fix (LinkedIn line 33 only; git diff shows nothing else changed). Work: ecosys PR #157 (merged 2026-12-19T06:21Z), its three commits (539ef4b, 3d2c437, 203db03) and gh pr diff, as in round 1. The fix is right: 'In review I changed that' fits commit 3d2c437 'fix: address review on the lane brief guard', which moved from block-any-unfound to block-only-certain plus warn. It no longer quotes a reason the review gave (the PR has 0 review comments; the reason is the README's). Still imprecise: (1) the new clause 'so a missing command now only warns' clashes with the next paragraph, which still blocks a missing just recipe or npm script; 'a command the hook cannot place now only warns' would be exact. (2) 'Warn: any other command no README or CI holds' is simplified; the hook also reads the justfile, Makefile and package.json. All else checked in round 1 still holds: replay 95/24/20 (16 Checked only, 4 missing Test line), none on a Test command (PR body and README); 'twice' from the guards.md Seen lines; the block list matches the PR body. Sources: primary and matching, but the replay cannot be reproduced by a reader (the stored briefs and the replay run are local). One idea, voice and banned info unchanged: clear hook with 20 of 24, block-what-a-file-proves lesson, open question; first person, plain; only the public ecosys repo and Claude Code named. To raise: reword clause (1); say the replay data is local only.",
       "format": {
         "linkedin": {
-          "words": 269,
+          "words": 278,
           "hook_lines": 1,
           "long_paragraphs": 0,
           "ends_with_question": true,
