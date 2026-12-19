@@ -1,0 +1,4 @@
+path                                  resolved only  as written too
+tmp/venv/bin/python (venv in tmp)             False            True
+usr/scenes.json (link into tmp)                True            True
+usr/python3.12 (outside tmp)                  False           False

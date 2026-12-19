@@ -330,3 +330,19 @@ entries:
     what: >-
       fast-xml-parser 5.12.0 to 5.12.1 in the blog, clearing one Dependabot alert; the site builds 42 pages before
       and after with all 84 output files identical.
+  - id: ecosys-lane-brief-guard
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/157
+    merged: 2026-12-19
+    what: >-
+      A PreToolUse hook reads a coding agent's lane brief before the agent starts: it blocks only what files on disk
+      decide (no Test line, a missing just recipe or package.json script, a feat or fix brief without a Checked line)
+      and warns on a command no README or CI holds; a replay of 95 stored briefs found 24 lane briefs, 20 of which block.
+  - id: nms-tmp-guard-upload-count
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/126
+    merged: 2026-12-19
+    what: >-
+      Long jobs refuse inputs, venvs and output folders under /tmp (exit 3), each path checked as written and resolved
+      because a venv's bin/python links out of the venv; stage-upload counts the day's YouTube uploads in Pacific time
+      and refuses past 10.

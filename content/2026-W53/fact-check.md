@@ -36,3 +36,53 @@ Judge round 1 (passed, 4.2 mean): "the tests pass" now also says the blog builds
 the Facebook line on open alerts names svgo's range as the blocker; the severity split and the semver override left
 the LinkedIn text to keep one idea; PRs #94 and #92 are listed in `sources` and the post says the numbers come from
 local runs in the pull request text. Judged again after these edits.
+
+## 2026-12-30-ai-eng-p13 (Block what a file can prove)
+
+Checked on 19 Dec 2026. Work: `ecosys-lane-brief-guard` (ecosys PR #157, merged 2026-12-19T06:21Z = 2026-12-19);
+read with `gh pr view 157`, `gh pr diff 157` and the three commit messages of the pull request.
+
+| Claim | Outcome | Evidence |
+| --- | --- | --- |
+| I hand coding tasks to AI agents, one task each, in its own git worktree; the brief has the task, the folder, the test command and "do not push" | Done work | `.claude/hooks/README.md` diff: a lane brief is "`Task: <repo>#<n>`, `Worktree:` and an `Ending:` line that says not to push"; the Block list names the `Test:` line |
+| Twice, a brief had a test command that did not fit the repo, such as "just ci" in a repo with no justfile | Done work | `skills/lessons/guards.md` diff, lesson "Copy a lane's test command from the repo README or CI": "Seen: process-sim-lab lane, 2026-11-18; S15 2026-11-25 (brief said `just ci` in a repo with no justfile)" |
+| Pull request 157 in my ecosys repo added a Claude Code hook that reads the brief before the agent starts | Done work | PR body: "New PreToolUse hook `lane-brief-guard` on the Agent tool"; README: "checks a lane brief before the lane starts" |
+| The first version blocked any test command it could not find in the repo's justfile, package.json, README or CI files | Done work | commit 1 message: "blocked when its Test command is not a just recipe, package.json script or README/CI/justfile command of the target repo" |
+| Review pushed back: a repo may run a command in a way the hook does not read | Done work | commit 2 "fix: address review on the lane brief guard": "It now blocks only certain cases ... and warns on a command no README or CI holds"; README Warn bullet: "the repo may run it in a way the hook does not read" |
+| After three review passes | Done work | PR body: "Review: three correctness passes (9 points, then npm subfolders, explicit justfile mapping and bare tool names); all fixed" |
+| Block list: no Test line, a just recipe the justfile does not define, an npm script missing from package.json, a feat or fix brief without a Checked line | Done work | PR body "Blocks only what files on disk decide:" list; README "Block (certain)" bullet. Simplified: the post leaves out `just` with no justfile and the `--justfile` form |
+| Checked line = how I searched the repo first | Done work | README: "a `Checked:` line of 3+ words that names the check (`git log`, grep, `rg`, `ls-files` or an issue/PR search)" |
+| Warn: any other command no README or CI holds | Done work | PR body: "Warns otherwise (a command no README or CI holds, ...)" |
+| 95 stored prompts, 24 agent briefs, 20 would block: 16 only for the new Checked line, 4 for a missing Test line; none blocked on its test command | Done work | PR body: "Replay of 95 stored briefs: 24 lane briefs, 20 block (16 only for the new Checked line, 4 for a missing Test line), none on a real Test command"; README: "the other 71 are not lane briefs", "3 for a missing Test line and a missing `Checked:` line, and 1 for a missing Test line only" |
+| 16 only for a line that did not exist when I wrote them / a line I had just added to the template | Done work | README: "16 only for a missing `Checked:` line (all written before the line existed)"; commit 2: "Both brief templates carry a Checked line" |
+| Facebook: "20 of 24 would stop, mostly for a line I had just added" | Done work | same replay numbers (16 of 20) |
+
+Cut or softened: a planned line, "the first version blocked 24 of 26 stored briefs", is not in the pull request, its commits or
+its diff, so the post does not say it; the replay numbers are those of the merged rules (the README states the replay in
+the third commit), so the post does not claim the replay came before the block-or-warn choice. "95 stored briefs" is
+written "95 stored prompts", since 71 of them are not lane briefs by the hook's rule.
+
+## 2027-01-01-cloud-p8 (The symlink that walked past /tmp)
+
+Checked on 19 Dec 2026. Work: `nms-tmp-guard-upload-count` (nghiep-motion-studio PR #126, merged
+2026-12-19T05:58Z = 2026-12-19); read with `gh pr view 126`, `gh pr diff 126` and the patch of each commit
+(`gh api .../commits/cab16d3`, `9dafe02`). The post uses only the /tmp half of the pull request.
+
+| Claim | Outcome | Evidence |
+| --- | --- | --- |
+| nghiep-motion-studio renders my lesson videos on a WSL machine | Done work | `guard.py` docstring and spec: WSL restart, `/dev/dxg`; `lesson` and `explainer` commands |
+| A WSL restart after an out-of-memory stop wiped /tmp in the middle of a multi-hour render, with its venv and inputs | Done work | `guard.py` diff: "a WSL restart after an out-of-memory stop wiped ``/tmp`` in the middle of a multi-hour render, with its venv and inputs" |
+| Long jobs refuse any input, venv or output folder under /tmp (exit 3) | Done work | `docs/spec.md` diff: "a long job refuses (exit 3) any input, venv or output folder under `/tmp`" |
+| The first commit resolved each path, then asked if it lay under /tmp | Done work | commit cab16d3 `guard.py`: `resolved = Path(path).expanduser().resolve()` then `root in resolved.parents` |
+| A venv's bin/python is a symlink to the system python, so /tmp/venv/bin/python resolves outside /tmp | Done work + Ran | `guard.py` final: "a venv's ``bin/python`` is a link out of the venv"; test comment: "a venv in /tmp: bin/python links to the system python"; `tmp_check.py`: resolved only = False |
+| The commit that addressed review checks each path twice, as written and resolved | Done work | commit 9dafe02 "fix: address review on the upload count and tmp guard": `return _inside(raw, roots) or _inside(raw.resolve(), roots)` |
+| Resolved catches a link elsewhere that points into /tmp | Done work + Ran | `under_tmp` docstring: "resolved (a link elsewhere that points into /tmp)"; `tmp_check.py` row 2: True, True |
+| A test builds both links and expects a refusal for each | Done work | `tests/test_guard.py` `test_links_are_checked_as_written_and_resolved`: two `symlink_to` calls and two `assertRaisesRegex(GuardError, ...)` |
+| Toy example: False when resolved only, True when checked as written too | Ran | `python tmp_check.py` output equals `tmp_check.expected` (Python 3.12) |
+| Tests set MOTION_STUDIO_ALLOW_TMP_INPUTS=1 because their work folder is temporary; only "1" opts out | Done work | `guard.py`: "Tests, whose work dir is a temporary folder, set ``MOTION_STUDIO_ALLOW_TMP_INPUTS=1``"; test: `{guard.ALLOW_TMP_ENV: "yes"}` still raises, "only \"1\" opts out" |
+| Card code lines | Ran | each line is in `tmp_check.py`; `# False` and `# True` are its output for the venv row |
+
+Cut or softened: "review found the symlink" became "the commit that addressed review", because the pull request text
+does not say who found it; the post leaves out /var/tmp and $TMPDIR (also added in the fix commit) and the
+upload-count half of the pull request, to keep one idea. The toy script makes paths absolute by construction; the
+pull request also calls `os.path.abspath` first (said in the script).
