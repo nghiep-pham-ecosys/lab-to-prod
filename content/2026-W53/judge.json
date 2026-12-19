@@ -1,6 +1,6 @@
 {
   "week": "2026-W53",
-  "judged_at": "2026-12-18T08:16:18+00:00",
+  "judged_at": "2026-12-19T06:38:56+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -21,7 +21,7 @@
         "no_banned_info": 5
       },
       "mean": 4.4,
-      "notes": "Work opened: lab-to-prod PR #91 (772a81d, merged 2026-12-16T23:45Z), #92 (134e4ef, 23:47Z) and #94 (ce2a0e0, 2026-12-17T02:17Z). I read each one with gh pr view and gh pr diff. All three merged on 17 Dec in Asia/Ho_Chi_Minh, so the work dates are fine, and the post's idea is in those changes. What I checked myself: (1) The PR #91 diff adds a gitleaks job with fetch-depth 0, plus ci-result with needs [validate, gitleaks] and all(.result == success), plus pr-title.yml. The gitleaks CI log on PR #92 says '151 commits scanned ... no leaks found', so 151 is correct. That count covers all refs, not main alone (main has 61). (2) PR #92's check runs started at 23:45:15Z, after #91 merged at 23:45:04Z. So 'went through that gate, green' is true for #92, and gh pr checks 94 is green too, with a blog build check. (3) The PR #92 lockfile moves remotion and its packages from 4.0.543 to 4.0.550 and adds the semver override. The Dependabot alerts API shows 6 alerts fixed at the #92 merge time: cross-spawn critical, cross-spawn high x2, ws high, terser medium, semver medium. That matches 1 critical, 3 high, 2 medium. Alert #1 (fast-xml-parser, medium) was fixed at the #94 merge. (4) Alerts 5, 6 and 7 (css-what, medium) are still open. Their first patched version is 8.1.0 (GHSA-4x64, -2xp8, -9j36). npm shows the latest svgo is 4.1.0 and it requires css-what ^7.0.0, and css-select ^6 also requires css-what ^7. The claim is correct today. (5) I re-ran the blog check from git archive exports of ce2a0e0^ and ce2a0e0 with node 24 and npx astro build. Running the post's own same_output.py on the two dist folders gave '56 of 56 identical'. My counts are lower because prebuild.py did not run here (no Pillow or numpy, so no OG or note PNGs), and today's build makes 43 pages because one more note is now past its date. 'Identical before and after' reproduces. I could not reproduce the exact 42 and 84. (6) same_output.py runs, its output matches same_output.expected, and it is labelled a toy example. (7) format_check and validate for W53 report 0 errors. The image is 1200x1200, the text is legible and matches the card and alt text. What is imprecise: 'Green checks say ... no secret leaked' claims too much. gitleaks only says no secret matched its rules, so write 'gitleaks found no secrets'. Also, the blog build check ran only on #94. #92 touched render/short, which is outside the blog workflow's paths. So the sentence fits the blog patch, not 'both patches'. Sources: every number traces to the author's own merged PR text, the CI log, the Dependabot API or npm, and all of these say what the post says. But the scripts that measured SSIM 0.99997 over 1,320 frames and the 84-file comparison are not committed. The repo voice rule says a measured number has its script in the repo, and here the folder only has a toy re-creation. One idea: the hook has a number, ends with a usable lesson and asks an open question. But the PR #91 detail and the css-what paragraph make parts of the post read like a changelog of three PRs. Voice: first person, short sentences, no hype, and it states its limits ('I have not looked at which pixels moved'). Banned info: only public package names, the author's public repo PRs and his own blog link appear. No employer, colleague or claude.ai link. To raise the scores: reword the gitleaks line; say 'the blog patch's CI also built the site' instead of the general claim; commit the SSIM and dist-compare scripts, or say they are not in the repo; cut the open-alerts paragraph or the PR #91 detail to tighten the single idea.",
+      "notes": "Work opened: lab-to-prod PR #91 (merged 2026-12-16T23:45Z), #92 (23:47Z) and #94 (2026-12-17T02:17Z), all 17 Dec in Asia/Ho_Chi_Minh; gh pr view for all three, gh pr checks for #92 and #94. Checked: PR #91 body 'gitleaks finds no leaks in 151 commits', ci-result over validate + gitleaks, pr-title check. #92 and #94 checks all pass (ci-result, gitleaks, validate, pr-title; #94 also the blog build). PR #92 body: six alerts (1 critical, 3 high, 2 medium), Remotion 4.0.543 to 4.0.550, SSIM mean 0.99997 over 1,320 frames, lowest 0.9998. PR #94 body: fast-xml-parser 5.12.0 to 5.12.1, 42 pages, 84 of 84 output files identical. Dependabot API today: alerts 5, 6, 7 (css-what, medium, first patched 8.1.0) still open. npm today: svgo 4.1.0 is the latest and depends on css-what ^7.0.0 directly, so the svgo claim is right. same_output.py runs and matches same_output.expected; it is a labelled toy. Image is 1200x1200, legible, matches the card and alt text. What is imprecise: 'Green checks say ... no secret leaked' claims more than gitleaks gives (no secret matched its rules); 'the blog builds' is true of the #94 run only, since #92 did not run the blog build. Sources: every number is in the author's merged PR text, but the scripts that measured SSIM and the 84-file comparison are not in a repo, which the voice rule asks for; the folder holds only a toy re-creation. One idea: the hook has a number and the lesson is usable, but the PR #91 paragraph and the open-alerts paragraph read like a changelog of three PRs. Voice: first person, short sentences, no hype, admits a limit ('I have not looked at which pixels moved'). Banned info: public repo and package names only. To raise: say 'gitleaks found no secrets', tie 'the blog builds' to the blog patch, commit or name the SSIM and diff scripts, cut the PR #91 detail or the open-alerts paragraph.",
       "format": {
         "linkedin": {
           "words": 265,
@@ -47,6 +47,88 @@
           "sources": 2,
           "scripts": [
             "same_output.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2026-12-30-ai-eng-p13": {
+      "sha256": "1602af9f0b18d664622fe09fad492b7270ab478ed98f8a61daf5945934a52fda",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Round 4, after the warn-scope fix (git diff: image_alt, the card's Warn row, the LinkedIn Warn line and the Telegram Warn sentence; image.png re-rendered, 1200x1200, legible, Warn row 'a command no repo file holds' matches the alt text). Work: ecosys PR #157 (merged 2026-12-19T06:21Z), its three commits and gh pr diff, as before. Now matches the merged change: 'In review I changed that' fits commit 3d2c437 ('fix: address review on the lane brief guard'). 'A command the hook cannot place now only warns' agrees with the Block list. 'any other command the repo's files do not hold' sums up the hooks README Warn bullet, where the repo files are README, CI workflows, justfile, Makefile and package.json. Earlier checks still hold: replay 95/24/20 (16 only for Checked, 4 for a missing Test line), none on a Test command (PR body and README); 'twice' from the guards.md Seen lines (2026-11-18, 2026-11-25); the Block list matches the PR body. Nothing wrong found. Sources: primary and they say what the post says, but a reader cannot reproduce the replay (the 95 stored briefs and the replay run are local), so 4. One idea, voice and banned info unchanged: hook with 20 of 24, block-what-a-file-proves lesson, open question; first person, plain, no hype; only the public ecosys repo and Claude Code named. To raise sources: say the replay data is local only, or commit a replay over synthetic briefs.",
+      "format": {
+        "linkedin": {
+          "words": 282,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 113,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            243
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-01-cloud-p8": {
+      "sha256": "9ad671dd22b1d3578759f21647cffdbf2177554b87a56186af72de0eef3a9f2b",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work opened: nghiep-motion-studio PR #126 (merged 2026-12-19T05:58Z), gh pr view, gh pr diff, and the guard.py patch of commit cab16d3 via gh api. Checked: cab16d3 under_tmp does resolved = Path(path).expanduser().resolve() then root in resolved.parents, so a /tmp/venv/bin/python that links to the system python resolves outside /tmp and passes, as the post says. Commit 9dafe02 ('fix: address review on the upload count and tmp guard') checks _inside(raw) or _inside(raw.resolve()). test_links_are_checked_as_written_and_resolved builds both links (venv python out of tmp, a link into tmp) and expects a GuardError for each. guard.py docstring states the WSL restart after an out-of-memory stop wiped /tmp mid render with its venv and inputs; spec diff says exit 3; ALLOW_TMP_ENV compares strip() == '1', so only '1' opts out; PR body says the justfile test recipe and CI set it. tmp_check.py runs and matches tmp_check.expected (venv row False / True, link-into-tmp True / True). The card's code lines are in the script and labelled toy example; image 1200x1200, legible, matches the alt text. A venv's bin/python being a symlink to the base interpreter is correct for default venvs on Linux. Sources: the only numbers are exit 3 and the env value, both in the diff; the toy output is reproduced. One idea: hook names the mistake, lesson is clear, but the paragraph on MOTION_STUDIO_ALLOW_TMP_INPUTS is a side detail that the idea does not need. Voice: first person, short sentences, no hype. Banned info: public repo only, no employer material. To raise: cut the test opt-out paragraph.",
+      "format": {
+        "linkedin": {
+          "words": 243,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 103,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            279
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "tmp_check.py"
           ],
           "warnings": []
         },
