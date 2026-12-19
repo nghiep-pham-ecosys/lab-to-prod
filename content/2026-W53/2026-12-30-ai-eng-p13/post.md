@@ -7,7 +7,7 @@ channels: [linkedin, facebook, telegram, x_manual]
 short_publish_at: null
 sources:
   - https://github.com/nghiep-pham-ecosys/ecosys/pull/157
-image_alt: "A table card about a hook that checks an AI coding agent's brief before it starts: it blocks a missing Test line or a just recipe or npm script the repo lacks; it only warns on a command no README or CI holds; a replay of 95 stored prompts found 24 agent briefs, and 20 would block, 16 of them only for the new Checked line."
+image_alt: "A table card about a hook that checks an AI coding agent's brief before it starts: it blocks a missing Test line or a just recipe or npm script the repo lacks; it only warns on a command none of the repo's files hold; a replay of 95 stored prompts found 24 agent briefs, and 20 would block, 16 of them only for the new Checked line."
 status: approved
 work: ecosys-lane-brief-guard
 card:
@@ -16,7 +16,7 @@ card:
   headline: "Block what a file can prove"
   rows:
     - ["Block", "no Test line, missing recipe or script"]
-    - ["Warn", "a command no README or CI holds"]
+    - ["Warn", "a command no repo file holds"]
     - ["Replay", "95 stored prompts, 24 agent briefs"]
     - ["Would block", "20, of which 16 for the new line"]
   lesson: "Block what a file proves. Warn on the rest."
@@ -34,7 +34,7 @@ The first version blocked any test command it could not find in the repo's justf
 
 Block, because a file on disk decides: no Test line, a just recipe the justfile does not define, an npm script missing from package.json, or a feat or fix brief without a Checked line (how I searched the repo first).
 
-Warn, because the hook cannot know: any other command no README or CI holds.
+Warn, because the hook cannot know: any other command the repo's files do not hold.
 
 I replayed 95 stored prompts. 24 were agent briefs. 20 would block: 16 only for the new Checked line, 4 for a missing Test line. None blocked on its test command.
 
@@ -68,7 +68,7 @@ Part 13 of my AI Engineering notes.
 
 20 of my 24 old AI-agent briefs would be blocked by my new guard, 16 of them only for a line that did not exist when I wrote them.
 
-ecosys pull request 157 adds a Claude Code hook that reads an agent's brief before it starts. The first version blocked any test command it could not find in the repo's justfile, package.json, README or CI. After three review passes it blocks only what a file on disk decides: no Test line, a just recipe or npm script the repo lacks, a feat or fix brief without a Checked line. Any other command no README or CI holds only warns.
+ecosys pull request 157 adds a Claude Code hook that reads an agent's brief before it starts. The first version blocked any test command it could not find in the repo's justfile, package.json, README or CI. After three review passes it blocks only what a file on disk decides: no Test line, a just recipe or npm script the repo lacks, a feat or fix brief without a Checked line. Any other command the repo's files do not hold only warns.
 
 A replay of 95 stored prompts found 24 agent briefs. 20 would block: 16 only for the new Checked line, 4 for a missing Test line. None blocked on its test command.
 

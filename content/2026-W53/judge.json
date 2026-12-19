@@ -1,6 +1,6 @@
 {
   "week": "2026-W53",
-  "judged_at": "2026-12-19T06:37:49+00:00",
+  "judged_at": "2026-12-19T06:38:56+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -54,19 +54,19 @@
       }
     },
     "2026-12-30-ai-eng-p13": {
-      "sha256": "a09fe20aeee53658e38cb8c7d4dcf004d19f14909694b07c61fc506958789851",
+      "sha256": "1602af9f0b18d664622fe09fad492b7270ab478ed98f8a61daf5945934a52fda",
       "scores": {
-        "technical_accuracy": 4,
+        "technical_accuracy": 5,
         "sources": 4,
         "one_clear_idea": 5,
         "voice": 5,
         "no_banned_info": 5
       },
-      "mean": 4.6,
-      "notes": "Round 3, after a second one-line fix (LinkedIn line 33 only; git diff shows nothing else changed). Work: ecosys PR #157 (merged 2026-12-19T06:21Z), its three commits and gh pr diff, as in rounds 1-2. Fixed: 'In review I changed that' fits commit 3d2c437 ('fix: address review on the lane brief guard'), and 'a command the hook cannot place now only warns' now agrees with the Block paragraph (a missing just recipe or npm script still blocks). One imprecision left: the Warn line, LinkedIn 'any other command no README or CI holds' (also in Telegram and on the card), leaves out that the hook also reads the justfile, Makefile and package.json before it warns (hooks README, Warn bullet). Everything else checked in round 1 still holds: replay 95/24/20 (16 only for Checked, 4 for a missing Test line), none on a Test command (PR body and README); 'twice' from the guards.md Seen lines; the block list matches the PR body. Sources: primary and matching, but a reader cannot reproduce the replay (the stored briefs and the replay run are local). One idea, voice and banned info unchanged. To raise: 'any other command the repo's files do not hold'; say the replay data is local only.",
+      "mean": 4.8,
+      "notes": "Round 4, after the warn-scope fix (git diff: image_alt, the card's Warn row, the LinkedIn Warn line and the Telegram Warn sentence; image.png re-rendered, 1200x1200, legible, Warn row 'a command no repo file holds' matches the alt text). Work: ecosys PR #157 (merged 2026-12-19T06:21Z), its three commits and gh pr diff, as before. Now matches the merged change: 'In review I changed that' fits commit 3d2c437 ('fix: address review on the lane brief guard'). 'A command the hook cannot place now only warns' agrees with the Block list. 'any other command the repo's files do not hold' sums up the hooks README Warn bullet, where the repo files are README, CI workflows, justfile, Makefile and package.json. Earlier checks still hold: replay 95/24/20 (16 only for Checked, 4 for a missing Test line), none on a Test command (PR body and README); 'twice' from the guards.md Seen lines (2026-11-18, 2026-11-25); the Block list matches the PR body. Nothing wrong found. Sources: primary and they say what the post says, but a reader cannot reproduce the replay (the 95 stored briefs and the replay run are local), so 4. One idea, voice and banned info unchanged: hook with 20 of 24, block-what-a-file-proves lesson, open question; first person, plain, no hype; only the public ecosys repo and Claude Code named. To raise sources: say the replay data is local only, or commit a replay over synthetic briefs.",
       "format": {
         "linkedin": {
-          "words": 281,
+          "words": 282,
           "hook_lines": 1,
           "long_paragraphs": 0,
           "ends_with_question": true,
