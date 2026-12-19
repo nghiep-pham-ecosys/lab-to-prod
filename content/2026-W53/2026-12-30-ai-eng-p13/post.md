@@ -30,7 +30,7 @@ I hand coding tasks to AI agents, one task each, in its own git worktree. Each g
 
 So pull request 157 in my ecosys repo added a Claude Code hook that reads the brief before the agent starts.
 
-The first version blocked any test command it could not find in the repo's justfile, package.json, README or CI files. In review I changed that: a repo may run a command in a way the hook does not read, so a missing command now only warns. After three review passes:
+The first version blocked any test command it could not find in the repo's justfile, package.json, README or CI files. In review I changed that: a repo may run a command in a way the hook does not read, so a command the hook cannot place now only warns. After three review passes:
 
 Block, because a file on disk decides: no Test line, a just recipe the justfile does not define, an npm script missing from package.json, or a feat or fix brief without a Checked line (how I searched the repo first).
 
