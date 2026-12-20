@@ -829,6 +829,13 @@
       "photo_id": "122118605433556480",
       "scheduled_for": "2026-12-28T08:30:00+07:00",
       "url": "https://www.facebook.com/122118605433556480"
+    },
+    "youtube": {
+      "at": "2026-12-20T06:19:15+00:00",
+      "captions": true,
+      "id": "JHtUNaB73DI",
+      "scheduled_for": "2026-12-29T12:00:00.000Z",
+      "url": "https://www.youtube.com/shorts/JHtUNaB73DI"
     }
   },
   "2026-12-30": {
@@ -838,6 +845,13 @@
       "photo_id": "122118932583556480",
       "scheduled_for": "2026-12-30T08:30:00+07:00",
       "url": "https://www.facebook.com/122118932583556480"
+    },
+    "youtube": {
+      "at": "2026-12-20T06:19:15+00:00",
+      "captions": true,
+      "id": "32qr9UetmjE",
+      "scheduled_for": "2026-12-31T12:00:00.000Z",
+      "url": "https://www.youtube.com/shorts/32qr9UetmjE"
     }
   },
   "2027-01-01": {
