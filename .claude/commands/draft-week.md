@@ -55,6 +55,11 @@ Posts take their content only from project work that is already merged. The ledg
     the Shorts, the article title, anything the author must decide, and the lines
     "Minutes I spent reviewing: __" and "Edits I had to make: __" for the author to fill in.
 11. **Report.** One line to the author: the pull request link and anything that needs a decision.
+12. **After the merge: schedule X for the whole week.** On the day the weekly pull request merges, the
+    author's browser session schedules every X post of the week on x.com from `x-schedule.md` (text, image,
+    alt text, time), and records each one with `python -m publish.record_manual`. Only the blog-link reply
+    waits for the post day, because the note returns 404 before then. Decided 2026-12-20 (`reports/2026-W51.md`):
+    X was the only late channel in W51 (4 of 5 posts), while channels scheduled on merge day were on time.
 
 ## Never
 
