@@ -240,7 +240,8 @@ weeks:
   - week: 2026-W52
     stage: three-a-week
     experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); review after four weeks"
-    # Chosen by the author on 18 Dec from merged work. No Shorts and no Saturday article this week.
+    # Chosen by the author on 18 Dec from merged work. No Saturday article this week.
+    # Shorts turned back on by the author on 20 Dec (Tue and Thu 19:00), each from a post of this week.
     # sim-p6 reuses psl-runner-overflow (ai-eng-p8 covered the runner check); this part is about the model's limits.
     items:
       - date: 2026-12-21
@@ -249,12 +250,18 @@ weeks:
         slug: sim-p6
         topic: "At the float64 edge a stirred tank with no reaction returns NaN, not 0: code the limit or refuse"
         work: [psl-cstr-skeleton, psl-runner-overflow]
+        short:
+          publish_at: "2026-12-22T19:00:00+07:00"
+          topic: "A tank with no reaction returns NaN at the float64 edge"
       - date: 2026-12-23
         series: ai-engineering
         part: 11
         slug: ai-eng-p11
         topic: "CUDA_VISIBLE_DEVICES empty is not CPU only: three places a CPU run still asked torch for a GPU"
         work: [nms-cpu-run-off-gpu, ecosys-lesson-cpu-device-check]
+        short:
+          publish_at: "2026-12-24T19:00:00+07:00"
+          topic: "CUDA_VISIBLE_DEVICES empty is not CPU only"
       - date: 2026-12-25
         series: ai-engineering
         part: 12

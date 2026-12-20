@@ -3,9 +3,10 @@ date: 2026-12-23
 series: ai-engineering
 part: 11
 title: "CPU only, checked at the device"
-channels: [linkedin, facebook, telegram, x_manual]
-short_publish_at: null
-sources: []
+channels: [linkedin, facebook, telegram, x_manual, youtube]
+short_publish_at: 2026-12-24T19:00:00+07:00
+sources:
+  - https://github.com/pytorch/pytorch/blob/v2.11.0/torch/cuda/__init__.py
 image_alt: "A table card listing three places where a voice job asked to run on the CPU still asked torch about a GPU under WSL: the pipeline passed no --device to the voice step; each engine's close() called is_available(), now is_initialized(); a library asks is_available() at import. The fix for the last one is PYTORCH_NVML_BASED_CUDA_CHECK=1 set before the first import."
 status: approved
 work: [nms-cpu-run-off-gpu, ecosys-lesson-cpu-device-check]
@@ -37,7 +38,7 @@ A correction: the pull request names device_count() as the import-time call. Rea
 
 The change has 8 new tests and 3 changed ones. On the machine, one voice engine made a line on the CPU with the device closed.
 
-I found all three by watching the job for an open /dev/dxg in its first seconds. That check stopped two runs.
+A check that watches the job's processes for an open /dev/dxg stopped two runs.
 
 The lesson: check "CPU only" at the device, not at the flag.
 
@@ -71,8 +72,14 @@ Setting CUDA_VISIBLE_DEVICES="" and trusting that the job stays off the GPU.
 
 Under WSL, torch.cuda.is_available() starts CUDA and opens /dev/dxg, even with that variable empty. My CPU-only voice run still asked in 3 places: the pipeline passed no --device, so the engine chose auto; each engine's close() called is_available(), now is_initialized(); and a library under the text-to-phoneme step asks at import. For that one, the command sets PYTORCH_NVML_BASED_CUDA_CHECK=1 before the first torch import: in torch 2.11, is_available() then counts visible devices instead of starting CUDA, and the count is 0.
 
-nghiep-motion-studio pull request 118 has 8 new tests and 3 changed ones. The check that found all three watches the job for an open /dev/dxg in the first seconds; it stopped two runs.
+nghiep-motion-studio pull request 118 has 8 new tests and 3 changed ones. A check that watches the job's processes for an open /dev/dxg stopped two runs.
 
 Lesson: check "CPU only" at the device, not at the flag.
 
 Part 11 of my AI Engineering notes.
+
+## youtube
+
+PyTorch CPU Only: CUDA_VISIBLE_DEVICES Is Not Enough #Shorts
+Three places where a CPU-only voice run under WSL still asked torch about a GPU: no --device passed on, is_available() in close(), and a library that asks at import.
+The fix: is_initialized() in close(), and PYTORCH_NVML_BASED_CUDA_CHECK=1 set before the first import. Check CPU only at the device, not at the flag. Part 11 of my AI Engineering notes.

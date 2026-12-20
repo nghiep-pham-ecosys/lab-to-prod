@@ -1,0 +1,15 @@
+{
+  "title": "CPU only, checked at the device",
+  "kicker": "AI Engineering · Part 11",
+  "scenes": [
+    {"type": "title", "text": "CPU only.\nGPU opened.", "say": "A common mistake: set CUDA_VISIBLE_DEVICES empty and trust the job stays off the GPU.", "seconds": 6},
+    {"type": "text", "text": "is_available()\nopens the GPU", "note": "under WSL: /dev/dxg, even with the variable empty", "say": "Under WSL, torch.cuda.is_available() starts CUDA, and that opens the GPU device.", "seconds": 6},
+    {"type": "text", "text": "1. No --device\npassed on", "note": "the engine chose auto and asked", "say": "My CPU-only voice run still asked in three places. One: the pipeline passed no device flag.", "seconds": 7},
+    {"type": "code", "code": ["# close(), before:", "torch.cuda.is_available()", "# after:", "> torch.cuda.is_initialized()"], "say": "Two: each engine's close() asked is_available(). Now it asks is_initialized(), which never probes.", "seconds": 7},
+    {"type": "text", "text": "3. A library\nasks at import", "note": "under the text-to-phoneme step", "say": "Three: a library under the text-to-phoneme step asks at import time.", "seconds": 5},
+    {"type": "code", "code": ["# before the first import:", "CUDA_VISIBLE_DEVICES=\"\"", "> PYTORCH_NVML_BASED_CUDA_CHECK=1"], "say": "The fix sets one more variable before the first torch import.", "seconds": 6},
+    {"type": "text", "text": "Visible\ndevices: 0", "note": "torch 2.11: it counts devices, CUDA not started", "say": "In torch 2.11, is_available() then counts the visible devices. With the variable empty, that is 0.", "seconds": 7},
+    {"type": "text", "text": "Check CPU only\nat the device", "note": "watch the job for an open /dev/dxg", "say": "Check CPU only at the device, not at the flag: watch the job for an open /dev/dxg.", "seconds": 7},
+    {"type": "outro", "say": "Part 11 of my AI Engineering notes.", "seconds": 3}
+  ]
+}

@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:05,950
+A common mistake: set CUDA_VISIBLE_DEVICES empty and trust the job stays off the GPU.
+
+2
+00:00:06,000 --> 00:00:11,950
+Under WSL, torch.cuda.is_available() starts CUDA, and that opens the GPU device.
+
+3
+00:00:12,000 --> 00:00:18,950
+My CPU-only voice run still asked in three places. One: the pipeline passed no device flag.
+
+4
+00:00:19,000 --> 00:00:25,950
+Two: each engine's close() asked is_available(). Now it asks is_initialized(), which never probes.
+
+5
+00:00:26,000 --> 00:00:30,950
+Three: a library under the text-to-phoneme step asks at import time.
+
+6
+00:00:31,000 --> 00:00:36,950
+The fix sets one more variable before the first torch import.
+
+7
+00:00:37,000 --> 00:00:43,950
+In torch 2.11, is_available() then counts the visible devices. With the variable empty, that is 0.
+
+8
+00:00:44,000 --> 00:00:50,950
+Check CPU only at the device, not at the flag: watch the job for an open /dev/dxg.
+
+9
+00:00:51,000 --> 00:00:53,950
+Part 11 of my AI Engineering notes.
