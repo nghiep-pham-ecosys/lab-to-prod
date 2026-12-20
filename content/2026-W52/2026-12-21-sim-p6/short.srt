@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:05,950
+Zero is the right conversion for a tank with no reaction. My model returned NaN.
+
+2
+00:00:06,000 --> 00:00:11,950
+The model is the textbook stirred tank: space time, Damköhler number, conversion.
+
+3
+00:00:12,000 --> 00:00:19,950
+A test used V = 1e308 and Q = 1e-300, in SI units. V / Q passes the largest float64, so tau is inf.
+
+4
+00:00:20,000 --> 00:00:25,950
+No reaction, k = 0: Da = 0 times inf, which is NaN. The physics says X = 0.
+
+5
+00:00:26,000 --> 00:00:32,950
+A fast reaction, k = 0.01: X = inf / inf, NaN again. The physics says X tends to 1.
+
+6
+00:00:33,000 --> 00:00:37,950
+Two clear limits, and one float answer for both.
+
+7
+00:00:38,000 --> 00:00:43,950
+The merged fix does not guess a limit. The runner refuses with a model_error.
+
+8
+00:00:44,000 --> 00:00:49,950
+Run your formulas at the float64 edges. Code the limit, or refuse. Never return NaN.
+
+9
+00:00:50,000 --> 00:00:52,950
+Part 6 of my Simulation notes.

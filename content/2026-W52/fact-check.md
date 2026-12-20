@@ -109,3 +109,47 @@ two posts were judged a third time with a new subagent:
 - sim-p6: the quoted error is marked as the end of the message (LinkedIn) or quoted in full (Telegram); Facebook says
   the tool refuses a broken result, not the inputs (the inputs pass the schema); `psl-cstr-skeleton` (the CSTR
   formula) joins `work:` in the post and the calendar.
+
+## Shorts (added 20 Dec 2026)
+
+The author turned the Tuesday and Thursday Shorts back on on 20 Dec. Each Short restates claims of its post that
+are checked above; nothing new is claimed. Code lines on screen are copied from the post folder's sample or its
+`.expected` output, cut to under 30 characters a line where noted. Durations from `ffprobe`: 53 s and 54 s,
+1080x1920. Frames from the middle of every scene were opened and read.
+
+### 2026-12-21-sim-p6 Short (22 Dec 19:00)
+
+| Caption or screen text | Outcome | Evidence |
+| --- | --- | --- |
+| Zero is the right conversion for a tank with no reaction; my model returned NaN | Ran + formula | rows "No reaction means X = 0" and "k = 0: ... X = NaN" above |
+| `tau = volume / flow`, `da = k * tau`, `x = da / (1.0 + da)`: the textbook stirred tank | Ran + sourced | `limits.py` lines `tau = volume / flow`, `da = k * tau`, `return tau, da, da / (1.0 + da)` (shown as `x = ...`); Rawlings and Ekerdt row above |
+| `cstr(k, 1e308, 1e-300)` gives `tau = inf`; V / Q passes the largest float64 | Ran | `limits.py` call `cstr(k, 1e308, 1e-300)`; `limits.expected`: `tau = inf`, `largest float64: 1.7976931348623157e+308` |
+| k = 0.0: `tau = inf, Da = nan`, `X = nan`, physics says X = 0 | Ran | `limits.expected`: `k = 0.0: tau = inf, Da = nan, X = nan; physics says X = 0 (no reaction)` |
+| k = 0.01: `tau = inf, Da = inf`, `X = nan`, physics says X = 1 (caption: tends to 1) | Ran | `limits.expected`: `k = 0.01: tau = inf, Da = inf, X = nan; physics says X = 1 (limit as Da -> inf)` |
+| The merged fix does not guess a limit; the runner refuses with a model_error, "the result is not finite" | Done work | rows "The runner checks every number ..." and "The fix does not guess the limit" above |
+| Code the limit, or refuse; never return NaN | Advice | the post's lesson |
+
+### 2026-12-23-ai-eng-p11 Short (24 Dec 19:00)
+
+| Caption or screen text | Outcome | Evidence |
+| --- | --- | --- |
+| Setting CUDA_VISIBLE_DEVICES empty does not keep the job off the GPU (the hook: a common mistake) | Done work | row "Setting CUDA_VISIBLE_DEVICES=\"\" does not keep the job off the GPU device" above |
+| Under WSL, torch.cuda.is_available() starts CUDA and opens the GPU device, /dev/dxg, even with the variable empty | Done work + source read | row "Under WSL, torch.cuda.is_available() starts CUDA" above |
+| Three places; one: the pipeline passed no device flag, so the engine chose auto and asked | Done work | row "1. The pipeline gave the voice step no --device" above |
+| close() asked `torch.cuda.is_available()`, now `torch.cuda.is_initialized()`, which never probes | Done work | row "2. Each voice engine's close() ..." above (the post and card name both calls) |
+| Three: a library under the text-to-phoneme step asks at import time | Done work + source read | row "3. A library under the text-to-phoneme step asks at import time" above |
+| Before the first import: `CUDA_VISIBLE_DEVICES=""` and `PYTORCH_NVML_BASED_CUDA_CHECK=1` | Done work | `probe_order.py` docstring lines and row "PR 118 sets PYTORCH_NVML_BASED_CUDA_CHECK=1 before the first import" above. The second line is 31 characters, one over the Short guide; read on the rendered frame, it fits the panel |
+| In torch 2.11, is_available() then counts the visible devices; with the variable empty that is 0 (screen: CUDA not started) | Source read | row "In torch 2.11, is_available() then counts the visible devices ..." above |
+| Check CPU only at the device, not at the flag: watch the job for an open /dev/dxg | Done work | row "Found all three by watching the job for an open /dev/dxg" above; the post's lesson |
+
+Judge round 1 of the Shorts (20 Dec): sim-p6 passed (4.4). ai-eng-p11 got 3.8 (technical_accuracy 3, sources 3) for
+two points in the post body, not the Short: "I found all three by watching the job for an open /dev/dxg in its first
+seconds" is not in either merged change (close() probes at the end of a run), and the torch internals had no linked
+source. Fixed before its day (23 Dec): LinkedIn and Telegram now say only "A check that watches the job's processes
+for an open /dev/dxg stopped two runs" (ecosys #137: "two runs stopped by the device check"), and `sources` links
+torch v2.11.0 `torch/cuda/__init__.py`, fetched 20 Dec: `is_available()` returns `device_count() > 0` when
+`_nvml_based_avail()` (`PYTORCH_NVML_BASED_CUDA_CHECK == "1"`), else `_cuda_getDeviceCount()`, "which in turn
+initializes the CUDA Driver API via `cuInit`"; `_device_count_nvml()`: `if not visible_devices: return 0`. The
+Facebook text was not changed. Judged again.
+
+Cut or softened: the Shorts leave out the device_count() correction and the test counts; they are in the posts.

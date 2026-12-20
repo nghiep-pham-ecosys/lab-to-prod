@@ -1,0 +1,15 @@
+{
+  "title": "Two right answers, one NaN",
+  "kicker": "Simulation · Part 6",
+  "scenes": [
+    {"type": "title", "text": "No reaction.\nStill NaN.", "say": "Zero is the right conversion for a tank with no reaction. My model returned NaN.", "seconds": 6},
+    {"type": "code", "code": ["tau = volume / flow", "da = k * tau", "x = da / (1.0 + da)"], "say": "The model is the textbook stirred tank: space time, Damköhler number, conversion.", "seconds": 6},
+    {"type": "code", "code": ["cstr(k, 1e308, 1e-300)", "> tau = inf"], "say": "A test used V = 1e308 and Q = 1e-300, in SI units. V / Q passes the largest float64, so tau is inf.", "seconds": 8},
+    {"type": "code", "code": ["k = 0.0", "tau = inf, Da = nan", "> X = nan", "physics says X = 0"], "say": "No reaction, k = 0: Da = 0 times inf, which is NaN. The physics says X = 0.", "seconds": 6},
+    {"type": "code", "code": ["k = 0.01", "tau = inf, Da = inf", "> X = nan", "physics says X = 1"], "say": "A fast reaction, k = 0.01: X = inf / inf, NaN again. The physics says X tends to 1.", "seconds": 7},
+    {"type": "text", "text": "Two right answers,\none NaN", "note": "physics: 0 and 1. float64: NaN", "say": "Two clear limits, and one float answer for both.", "seconds": 5},
+    {"type": "text", "text": "The runner\nrefuses", "note": "model_error: the result is not finite", "say": "The merged fix does not guess a limit. The runner refuses with a model_error.", "seconds": 6},
+    {"type": "text", "text": "Code the limit,\nor refuse", "note": "never return NaN as an answer", "say": "Run your formulas at the float64 edges. Code the limit, or refuse. Never return NaN.", "seconds": 6},
+    {"type": "outro", "say": "Part 6 of my Simulation notes.", "seconds": 3}
+  ]
+}

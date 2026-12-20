@@ -3,8 +3,8 @@ date: 2026-12-21
 series: simulation
 part: 6
 title: "Two right answers, one NaN"
-channels: [linkedin, facebook, telegram, x_manual]
-short_publish_at: null
+channels: [linkedin, facebook, telegram, x_manual, youtube]
+short_publish_at: 2026-12-22T19:00:00+07:00
 sources:
   - https://sites.engineering.ucsb.edu/~jbraw/chemreacfun/ch4/slides-matbal.pdf
   - https://docs.python.org/3/library/sys.html
@@ -81,3 +81,9 @@ The runner now refuses both results with a model_error ("the result is not finit
 Lesson: run a formula at the float64 edges, then code the limit or refuse. Never return NaN as an answer.
 
 Part 6 of my Simulation notes.
+
+## youtube
+
+CSTR Model at the float64 Edge: Two Right Answers, One NaN #Shorts
+A first-order stirred-tank model fed V = 1e308 m3 and Q = 1e-300 m3/s: tau overflows to inf, and the conversion is NaN both with no reaction (physics: 0) and with a fast reaction (physics: tends to 1).
+The rule: code the limit, or refuse. Never return NaN as an answer. Part 6 of my Simulation notes.
