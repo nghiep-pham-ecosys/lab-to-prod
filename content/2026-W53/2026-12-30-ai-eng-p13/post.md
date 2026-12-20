@@ -3,8 +3,8 @@ date: 2026-12-30
 series: ai-engineering
 part: 13
 title: "Block what a file can prove"
-channels: [linkedin, facebook, telegram, x_manual]
-short_publish_at: null
+channels: [linkedin, facebook, telegram, x_manual, youtube]
+short_publish_at: 2026-12-31T19:00:00+07:00
 sources:
   - https://github.com/nghiep-pham-ecosys/ecosys/pull/157
 image_alt: "A table card about a hook that checks an AI coding agent's brief before it starts: it blocks a missing Test line or a just recipe or npm script the repo lacks; it only warns on a command none of the repo's files hold; a replay of 95 stored prompts found 24 agent briefs, and 20 would block, 16 of them only for the new Checked line."
@@ -75,3 +75,9 @@ A replay of 95 stored prompts found 24 agent briefs. 20 would block: 16 only for
 Lesson: block what a file can prove, warn on the rest, and replay old inputs to see what the guard catches.
 
 Part 13 of my AI Engineering notes.
+
+## youtube
+
+AI Agent Guardrails: Block Only What a File Can Prove #Shorts
+A hook reads an AI coding agent's brief before it starts. It blocks what a file on disk decides, warns on the rest, and a replay of 95 stored prompts shows 20 of 24 old briefs would block.
+The rule: let a guard block only what a file can prove, and replay old inputs. Part 13 of my AI Engineering notes.

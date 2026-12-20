@@ -1,6 +1,6 @@
 {
   "week": "2026-W53",
-  "judged_at": "2026-12-19T06:38:56+00:00",
+  "judged_at": "2026-12-20T06:11:25+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -12,7 +12,7 @@
   "pass_rule": "mean >= 4 and no score below 3",
   "posts": {
     "2026-12-28-cloud-p7": {
-      "sha256": "a9e00f46c2592eeece979b9eeb596a2f45cb6c555f12ff1421c1c76edc587782",
+      "sha256": "1bf93417b33ade6b8be1aac1bad4c7465ae492e309b1a2c90f1f001d38b34bf3",
       "scores": {
         "technical_accuracy": 4,
         "sources": 4,
@@ -21,7 +21,7 @@
         "no_banned_info": 5
       },
       "mean": 4.4,
-      "notes": "Work opened: lab-to-prod PR #91 (merged 2026-12-16T23:45Z), #92 (23:47Z) and #94 (2026-12-17T02:17Z), all 17 Dec in Asia/Ho_Chi_Minh; gh pr view for all three, gh pr checks for #92 and #94. Checked: PR #91 body 'gitleaks finds no leaks in 151 commits', ci-result over validate + gitleaks, pr-title check. #92 and #94 checks all pass (ci-result, gitleaks, validate, pr-title; #94 also the blog build). PR #92 body: six alerts (1 critical, 3 high, 2 medium), Remotion 4.0.543 to 4.0.550, SSIM mean 0.99997 over 1,320 frames, lowest 0.9998. PR #94 body: fast-xml-parser 5.12.0 to 5.12.1, 42 pages, 84 of 84 output files identical. Dependabot API today: alerts 5, 6, 7 (css-what, medium, first patched 8.1.0) still open. npm today: svgo 4.1.0 is the latest and depends on css-what ^7.0.0 directly, so the svgo claim is right. same_output.py runs and matches same_output.expected; it is a labelled toy. Image is 1200x1200, legible, matches the card and alt text. What is imprecise: 'Green checks say ... no secret leaked' claims more than gitleaks gives (no secret matched its rules); 'the blog builds' is true of the #94 run only, since #92 did not run the blog build. Sources: every number is in the author's merged PR text, but the scripts that measured SSIM and the 84-file comparison are not in a repo, which the voice rule asks for; the folder holds only a toy re-creation. One idea: the hook has a number and the lesson is usable, but the PR #91 paragraph and the open-alerts paragraph read like a changelog of three PRs. Voice: first person, short sentences, no hype, admits a limit ('I have not looked at which pixels moved'). Banned info: public repo and package names only. To raise: say 'gitleaks found no secrets', tie 'the blog builds' to the blog patch, commit or name the SSIM and diff scripts, cut the PR #91 detail or the open-alerts paragraph.",
+      "notes": "Work opened: lab-to-prod PRs #91, #92 and #94 (gh pr view, gh pr diff, gh pr checks), all merged on 2026-12-17 in Asia/Ho_Chi_Minh, all by the author. Every claim is in those changes. PR #91 adds a gitleaks job with fetch-depth 0, ci-result with needs [validate, gitleaks] and all(.result==success), and pr-title.yml; its body says 151 commits, no leaks. PR #92's lockfile moves Remotion 4.0.543 to 4.0.550, and its body gives SSIM mean 0.99997 over 1,320 frames, lowest 0.9998. PR #94 moves fast-xml-parser 5.12.0 to 5.12.1 and reports 42 pages with 84 of 84 files identical. gh pr checks shows validate, gitleaks, ci-result and pr-title passing on both #92 and #94. The Dependabot alerts API confirms PR #92 fixed alerts 2, 3, 4, 8, 9 and 10 (1 critical, 3 high, 2 medium) and that css-what alerts 5, 6 and 7 are still open with fix 8.1.0. The npm registry confirms svgo 4.1.0 (latest) depends on css-what ^7.0.0. same_output.py runs and its output equals same_output.expected. Short: 49 s, 1080x1920. I read 8 frames: the SRT matches the captions, the toy scene is labelled, 'mean' is kept and no number is wrong. Card image is correct. What is wrong: (1) LinkedIn says 'Green checks say ... no secret leaked'. A passing gitleaks job means gitleaks found no secret, not that none leaked. On a post tagged #Security this overclaims. The Short already says it correctly ('gitleaks found no secrets'), so the post body should match. (2) '(151 commits, no leaks)' is attached to the CI job, but per the PR #91 body it comes from a local run. Small. Sources: the primary sources (own PRs) say what the post says. The 84/84 and SSIM numbers live only in PR text; the script is a toy that shows the method and reproduces neither number. The 151-commit figure comes from PR #91, which is a work entry but not in `sources`. One idea: the output-diff idea is clear, but the PR #91 paragraph (pr-title check) and the svgo detour thin it. To raise the scores: change 'no secret leaked' to 'gitleaks found no secret', say the 151-commit scan was a local run, add PR #91 to sources, and drop the pr-title mention.",
       "format": {
         "linkedin": {
           "words": 265,
@@ -42,6 +42,10 @@
           "hook_has_number": true,
           "warnings": []
         },
+        "short": {
+          "seconds": 49.0,
+          "warnings": []
+        },
         "sources": {
           "states_numbers": true,
           "sources": 2,
@@ -54,16 +58,16 @@
       }
     },
     "2026-12-30-ai-eng-p13": {
-      "sha256": "1602af9f0b18d664622fe09fad492b7270ab478ed98f8a61daf5945934a52fda",
+      "sha256": "c424cb9c672573165b01141bd24c2f180866944fc4b0832b24b0e5d8a7cda622",
       "scores": {
         "technical_accuracy": 5,
-        "sources": 4,
+        "sources": 5,
         "one_clear_idea": 5,
         "voice": 5,
         "no_banned_info": 5
       },
-      "mean": 4.8,
-      "notes": "Round 4, after the warn-scope fix (git diff: image_alt, the card's Warn row, the LinkedIn Warn line and the Telegram Warn sentence; image.png re-rendered, 1200x1200, legible, Warn row 'a command no repo file holds' matches the alt text). Work: ecosys PR #157 (merged 2026-12-19T06:21Z), its three commits and gh pr diff, as before. Now matches the merged change: 'In review I changed that' fits commit 3d2c437 ('fix: address review on the lane brief guard'). 'A command the hook cannot place now only warns' agrees with the Block list. 'any other command the repo's files do not hold' sums up the hooks README Warn bullet, where the repo files are README, CI workflows, justfile, Makefile and package.json. Earlier checks still hold: replay 95/24/20 (16 only for Checked, 4 for a missing Test line), none on a Test command (PR body and README); 'twice' from the guards.md Seen lines (2026-11-18, 2026-11-25); the Block list matches the PR body. Nothing wrong found. Sources: primary and they say what the post says, but a reader cannot reproduce the replay (the 95 stored briefs and the replay run are local), so 4. One idea, voice and banned info unchanged: hook with 20 of 24, block-what-a-file-proves lesson, open question; first person, plain, no hype; only the public ecosys repo and Claude Code named. To raise sources: say the replay data is local only, or commit a replay over synthetic briefs.",
+      "mean": 5.0,
+      "notes": "Work opened: ecosys PR #157 (public repo; the link returns 200), merged 2026-12-19, author pqnghiep1354. I read the PR body, the messages of its three commits and the diff (hooks README, _lanebrief.py, guards.md). Each claim has support there. Commit 539ef4b, the first version, blocked a Test command that was not a just recipe, a package.json script or a README/CI/justfile command. Commit 3d2c437, 'fix: address review', blocks only certain cases and warns on a command no README or CI holds; the README gives the reason ('the repo may run it in a way the hook does not read'). The PR body records three correctness review passes. The block list (no Test line, missing just recipe, missing npm script, feat/fix without Checked) matches the README's 'Block (certain)' bullet, slightly simplified: it leaves out the no-justfile and --justfile forms, and nothing it says is wrong. The replay matches the PR body and README: 95 stored briefs, 24 lane briefs, 71 not lane briefs, 20 block, 16 only for Checked 'all written before the line existed', 3+1 for a missing Test line, none on its Test command. The README states the replay in the third commit, against the final rules, and the post does not claim otherwise. 'Twice' matches the guards.md lesson 'Seen' line, whose second case is 'just ci' in a repo with no justfile. Calling them '95 stored prompts' is fair, since 71 are not lane briefs. The Short (56 s, 1080x1920; 8 frames read) has captions that match the SRT and the post, the title screen says 'would block', and the replay numbers are right. The card image matches. Nothing from an employer, client or private repo appears; the post names only the public ecosys repo. The post has no code sample to run, and the replay data is local and not public, so the numbers rest on the PR text (a primary source by the author). A minor point that would not change a score: the Warn line 'any other command the repo's files do not hold' could note that it means files other than the justfile and package.json checked above.",
       "format": {
         "linkedin": {
           "words": 282,
@@ -82,6 +86,10 @@
             243
           ],
           "hook_has_number": true,
+          "warnings": []
+        },
+        "short": {
+          "seconds": 56.0,
           "warnings": []
         },
         "sources": {

@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:04,950
+20 of my 24 old agent briefs would be blocked by my new guard.
+
+2
+00:00:05,000 --> 00:00:10,950
+I hand coding tasks to AI agents. Each gets a written brief with a test command.
+
+3
+00:00:11,000 --> 00:00:16,950
+Twice, that test command did not fit the repo, like just ci in a repo with no justfile.
+
+4
+00:00:17,000 --> 00:00:22,950
+So a hook reads the brief first. Its first version blocked any command it could not find.
+
+5
+00:00:23,000 --> 00:00:31,950
+After review it blocks only what a file decides: no Test line, a missing recipe or script, or a feat or fix brief with no Checked line.
+
+6
+00:00:32,000 --> 00:00:39,950
+A command the hook cannot place only warns. The repo may run it in a way the hook does not read.
+
+7
+00:00:40,000 --> 00:00:45,950
+I replayed 95 stored prompts: 24 briefs, 20 would block. None on its test command.
+
+8
+00:00:46,000 --> 00:00:52,950
+Let a guard block only what a file can prove, and replay old inputs to see what it catches.
+
+9
+00:00:53,000 --> 00:00:55,950
+Part 13 of my AI Engineering notes.
