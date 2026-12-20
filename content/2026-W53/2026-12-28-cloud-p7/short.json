@@ -1,0 +1,14 @@
+{
+  "title": "84 of 84 files identical",
+  "kicker": "Cloud & DevOps · Part 7",
+  "scenes": [
+    {"type": "title", "text": "84 of 84\nfiles identical", "say": "84 of 84 build files identical, before and after. That is how I checked a dependency patch.", "seconds": 6},
+    {"type": "text", "text": "CI: green", "note": "validate + gitleaks: both must pass", "say": "Two patches for Dependabot alerts went through my CI gate: tests and a secret scan. Both green.", "seconds": 7},
+    {"type": "text", "text": "Green says:\ntests pass", "note": "not: readers see the same thing", "say": "Green says the tests pass and gitleaks found no secrets. It does not say readers see the same thing.", "seconds": 7},
+    {"type": "text", "text": "Blog patch:\n84 of 84", "note": "42 pages, every output file identical", "say": "So I built the blog before and after the parser patch: 42 pages, all 84 output files identical.", "seconds": 7},
+    {"type": "code", "code": ["# toy example", "patch that changed a page:", "> 3 of 4 identical", "notes/2/index.html"], "say": "Toy example: hash every file of both builds. One added space shows up by name.", "seconds": 6},
+    {"type": "text", "text": "Video patch:\nSSIM 0.99997", "note": "mean over 1,320 frames of a published Short", "say": "For the video renderer patch, I rendered a published Short again: SSIM mean 0.99997 over 1,320 frames. Close, not identical.", "seconds": 7},
+    {"type": "text", "text": "Diff the output,\nnot only the tests", "note": "before and after every dependency patch", "say": "For a dependency patch, compare the build output before and after, not only the tests.", "seconds": 6},
+    {"type": "outro", "say": "Part 7 of my Cloud & DevOps notes.", "seconds": 3}
+  ]
+}

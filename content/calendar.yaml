@@ -264,7 +264,8 @@ weeks:
   - week: 2026-W53
     stage: three-a-week
     experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); review after four weeks"
-    # Wednesday and Friday added on 19 Dec from work merged that day. No Shorts and no Saturday article planned yet.
+    # Wednesday and Friday added on 19 Dec from work merged that day. No Saturday article planned yet.
+    # Shorts turned back on by the author on 20 Dec (Tue and Thu 19:00), each from a post of this week.
     items:
       - date: 2026-12-28
         series: cloud-devops
@@ -272,12 +273,18 @@ weeks:
         slug: cloud-p7
         topic: "A green CI run on a dependency patch: diff the build output before and after"
         work: [l2p-gitleaks-pr-title, l2p-render-short-patches, l2p-blog-xml-parser-patch]
+        short:
+          publish_at: "2026-12-29T19:00:00+07:00"
+          topic: "Green CI, then diff the build output"
       - date: 2026-12-30
         series: ai-engineering
         part: 13
         slug: ai-eng-p13
         topic: "A guard on an AI agent's brief: block only what a file on disk decides, warn on the rest, replay old briefs"
         work: ecosys-lane-brief-guard
+        short:
+          publish_at: "2026-12-31T19:00:00+07:00"
+          topic: "Block what a file can prove, warn on the rest"
       - date: 2027-01-01
         series: cloud-devops
         part: 8

@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:05,950
+84 of 84 build files identical, before and after. That is how I checked a dependency patch.
+
+2
+00:00:06,000 --> 00:00:12,950
+Two patches for Dependabot alerts went through my CI gate: tests and a secret scan. Both green.
+
+3
+00:00:13,000 --> 00:00:19,950
+Green says the tests pass and gitleaks found no secrets. It does not say readers see the same thing.
+
+4
+00:00:20,000 --> 00:00:26,950
+So I built the blog before and after the parser patch: 42 pages, all 84 output files identical.
+
+5
+00:00:27,000 --> 00:00:32,950
+Toy example: hash every file of both builds. One added space shows up by name.
+
+6
+00:00:33,000 --> 00:00:39,950
+For the video renderer patch, I rendered a published Short again: SSIM mean 0.99997 over 1,320 frames. Close, not identical.
+
+7
+00:00:40,000 --> 00:00:45,950
+For a dependency patch, compare the build output before and after, not only the tests.
+
+8
+00:00:46,000 --> 00:00:48,950
+Part 7 of my Cloud & DevOps notes.

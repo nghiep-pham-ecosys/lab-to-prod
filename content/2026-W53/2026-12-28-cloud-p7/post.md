@@ -3,8 +3,8 @@ date: 2026-12-28
 series: cloud-devops
 part: 7
 title: "84 of 84 files identical"
-channels: [linkedin, facebook, telegram, x_manual]
-short_publish_at: null
+channels: [linkedin, facebook, telegram, x_manual, youtube]
+short_publish_at: 2026-12-29T19:00:00+07:00
 sources:
   - https://github.com/nghiep-pham-ecosys/lab-to-prod/pull/94
   - https://github.com/nghiep-pham-ecosys/lab-to-prod/pull/92
@@ -80,3 +80,9 @@ lab-to-prod, 17 December. Pull request 91 added a full-history gitleaks scan (15
 Lesson: for a dependency patch, compare the build output, not only the tests.
 
 Part 7 of my Cloud & DevOps notes.
+
+## youtube
+
+Dependency Patch Check: 84 of 84 Build Files Identical #Shorts
+Two patches for Dependabot alerts passed CI. Then the check that matters for readers: the blog built before and after, 42 pages and 84 of 84 output files identical, and a published Short rendered again, SSIM mean 0.99997 over 1,320 frames.
+The rule: compare the build output before and after, not only the tests. Part 7 of my Cloud & DevOps notes.

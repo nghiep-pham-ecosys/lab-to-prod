@@ -1,0 +1,15 @@
+{
+  "title": "Block what a file can prove",
+  "kicker": "AI Engineering · Part 13",
+  "scenes": [
+    {"type": "title", "text": "20 of 24\nwould block", "say": "20 of my 24 old agent briefs would be blocked by my new guard.", "seconds": 5},
+    {"type": "text", "text": "One brief\nper agent task", "note": "task, folder, test command, do not push", "say": "I hand coding tasks to AI agents. Each gets a written brief with a test command.", "seconds": 6},
+    {"type": "text", "text": "Twice: a test\ncommand that\ndid not fit", "note": "just ci, in a repo with no justfile", "say": "Twice, that test command did not fit the repo, like just ci in a repo with no justfile.", "seconds": 6},
+    {"type": "text", "text": "Version 1:\nblock the unknown", "note": "any command not found in the repo's files", "say": "So a hook reads the brief first. Its first version blocked any command it could not find.", "seconds": 6},
+    {"type": "text", "text": "Block:\na file decides", "note": "no Test line, missing recipe or script, feat or fix brief with no Checked line", "say": "After review it blocks only what a file decides: no Test line, a missing recipe or script, or a feat or fix brief with no Checked line.", "seconds": 9},
+    {"type": "text", "text": "Warn:\nthe rest", "note": "a command no repo file holds", "say": "A command the hook cannot place only warns. The repo may run it in a way the hook does not read.", "seconds": 8},
+    {"type": "code", "code": ["95 stored prompts", "24 agent briefs", "> 20 would block", "16: new Checked line", "4: no Test line"], "say": "I replayed 95 stored prompts: 24 briefs, 20 would block. None on its test command.", "seconds": 6},
+    {"type": "text", "text": "Block what a\nfile can prove", "note": "warn on the rest, replay old inputs", "say": "Let a guard block only what a file can prove, and replay old inputs to see what it catches.", "seconds": 7},
+    {"type": "outro", "say": "Part 13 of my AI Engineering notes.", "seconds": 3}
+  ]
+}

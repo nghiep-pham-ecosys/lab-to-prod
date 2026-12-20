@@ -86,3 +86,44 @@ Cut or softened: "review found the symlink" became "the commit that addressed re
 does not say who found it; the post leaves out /var/tmp and $TMPDIR (also added in the fix commit) and the
 upload-count half of the pull request, to keep one idea. The toy script makes paths absolute by construction; the
 pull request also calls `os.path.abspath` first (said in the script).
+
+## Shorts (added 20 Dec 2026)
+
+The author turned the Tuesday and Thursday Shorts back on on 20 Dec. Each Short restates claims of its post that
+are checked above; nothing new is claimed. Durations from `ffprobe`: 49 s and 56 s, 1080x1920. Frames from the
+middle of every scene were opened and read.
+
+### 2026-12-28-cloud-p7 Short (29 Dec 19:00)
+
+| Caption or screen text | Outcome | Evidence |
+| --- | --- | --- |
+| 84 of 84 build files identical, before and after; that is how I checked a dependency patch | Done work | rows for PR #94 above (42 pages, 84 of 84 identical) |
+| Two patches for Dependabot alerts went through my CI gate (validate + gitleaks: both must pass), green | Done work | rows for PR #91 (ci-result needs validate and gitleaks) and PRs #92, #94 above |
+| Green says the tests pass and gitleaks found no secrets; it does not say readers see the same thing | Opinion | the post's own argument ("Green checks say ... The output diff says readers will see the same thing") |
+| Blog: parser patch, 42 pages, all 84 output files identical | Done work | PR #94 row above (fast-xml-parser 5.12.0 to 5.12.1) |
+| Toy (labelled on screen): `patch that changed a page:`, `3 of 4 identical`, `notes/2/index.html`; one added space shows up by name | Ran | `same_output.expected`: `patch that changed a page:  3 of 4 identical; changed ['notes/2/index.html'] ...`; the toy adds one space (`"<p>note 2 </p>"`) |
+| Video renderer patch: a published Short rendered again, SSIM mean 0.99997 over 1,320 frames; close, not identical | Done work | PR #92 row above |
+| Compare the build output before and after, not only the tests | Advice | the post's lesson |
+
+### 2026-12-30-ai-eng-p13 Short (31 Dec 19:00)
+
+| Caption or screen text | Outcome | Evidence |
+| --- | --- | --- |
+| 20 of my 24 old agent briefs would be blocked by my new guard (screen: "20 of 24 would block") | Done work | replay row above (PR #157 body) |
+| Each agent task gets a written brief with a test command (screen: task, folder, test command, do not push) | Done work | the post's description of a brief, rows above |
+| Twice, the test command did not fit the repo, like just ci in a repo with no justfile | Done work | "Twice ..." row above (lesson "Seen" line) |
+| The first version blocked any command it could not find | Done work | rows above on the first version and the three review passes |
+| It now blocks only what a file decides: no Test line, a missing recipe or script, or a feat or fix brief with no Checked line | Done work | block-list row above (simplified as in the post) |
+| A command the hook cannot place only warns; the repo may run it in a way the hook does not read | Done work | warn row above |
+| 95 stored prompts, 24 agent briefs, 20 would block (16 for the new Checked line, 4 for no Test line), none on its test command | Done work | replay row above |
+| Block only what a file can prove, and replay old inputs | Advice | the post's lesson |
+
+Judge round 1 of the Shorts (20 Dec): ai-eng-p13 passed (4.4); cloud-p7 got 3.8 (technical_accuracy 3). Fixed in
+the Short and its YouTube text: "Two Dependabot patches" became "two patches for Dependabot alerts" (both pull
+requests were opened by the author); "the blog builds" left the Short (only PR #94 built the blog); SSIM keeps
+"mean"; the toy screen says "toy example" and the caption says "one added space". ai-eng-p13's title screen now says
+"20 of 24 would block" (a replay, not a block). Both re-rendered, frames read again, judged again. Not changed: the
+post body's "no secret leaked" (LinkedIn), which the judge also noted; it was approved and judged on 19 Dec.
+
+Cut or softened: the Shorts name no pull request numbers and leave out the svgo alerts (cloud-p7) and the review
+details (ai-eng-p13); they are in the posts.
