@@ -41,6 +41,11 @@ of the same workflow is already waiting, and skips when the wait would be longer
 `wait` step summary says what it decided. If a morning post is still missing at 09:30, run the workflow by hand.
 `tools/post_status.py --fetch` finds such gaps: it checks every channel of the last 7 days' posts against
 `published.json` on the `publish-state` branch and exits 1 on a gap.
+`tools/post_status.py --fetch --dispatch` also dispatches `publish` once (`event=daily`) when a `daily` API channel
+of today's approved post is still missing at `post_time` + 15 min (08:45; approved rule, 15 Dec 2026). It does not
+dispatch earlier, while a `publish` run is queued or in progress, after a dispatch earlier the same day, or under a
+`PAUSE` file; manual channels and older gaps are listed, not dispatched. Exit 0 = dispatched and nothing else
+missing, 1 = a gap left that it did not dispatch for, 2 = a gh error.
 
 ### Applying approved YouTube copy
 
