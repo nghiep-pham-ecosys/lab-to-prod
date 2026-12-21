@@ -57,6 +57,7 @@ class Gap(NamedTuple):
     folder: str
     channel: str   # published.json channel
     mode: str      # "api" or "manual"
+    status: str    # front matter status: "approved" or "published"
 
 
 def load_state(root: Path, state: Path | None, fetch: bool = False) -> tuple[dict, str]:
@@ -127,7 +128,7 @@ def scan(root: Path, state: dict, now: dt.datetime, days: int = 7) -> tuple[list
                         f"post by hand if it is not there, and record --url <live link>")
             else:
                 hint = "dispatch the publish workflow (it skips what is recorded)"
-            gap = Gap(d, folder.name, name, "manual" if mode == "manual" else "api")
+            gap = Gap(d, folder.name, name, "manual" if mode == "manual" else "api", str(meta.get("status")))
             missing.append((gap, f"{d} {folder.name} {name}: {hint}"))
         lines.append(f"{d} {folder.name}: " + (", ".join(marks) or "no channel"))
     return lines, missing
@@ -154,9 +155,13 @@ class PublishGh:
             raise GhError(f"gh {' '.join(args[:2])} failed: {(proc.stderr or '').strip()[:300]}")
         return proc.stdout
 
-    def runs(self, limit: int = 20) -> list[dict]:
-        return json.loads(self._ok("run", "list", "--workflow", WORKFLOW, "-L", str(limit), "--json", RUN_FIELDS)
-                          or "[]")
+    def runs(self, limit: int = 20, event: str | None = None, created: dt.date | None = None) -> list[dict]:
+        args = ["run", "list", "--workflow", WORKFLOW, "-L", str(limit), "--json", RUN_FIELDS]
+        if event:
+            args += ["--event", event]
+        if created:
+            args += ["--created", f">={created.isoformat()}"]
+        return json.loads(self._ok(*args) or "[]")
 
     def dispatch(self, event: str) -> None:
         self._ok("workflow", "run", WORKFLOW, "-f", f"event={event}")
@@ -178,6 +183,8 @@ def split_gaps(found: list[tuple[Gap, str]], cfg: dict, now: dt.datetime) -> tup
         where = f"{gap.day} {gap.folder} {gap.channel}"
         if gap.mode != "api":
             rest.append(f"{where}: manual channel, post and record it by hand")
+        elif gap.status != "approved":
+            rest.append(f"{where}: status {gap.status}; a publish run posts only approved posts")
         elif gap.channel not in daily:
             rest.append(f"{where}: not a channel of the {EVENT} event in publish/config.yaml, so a {EVENT} run "
                         "does not post it")
@@ -207,38 +214,49 @@ def dispatch(found: list[tuple[Gap, str]], cfg: dict, now: dt.datetime, gh: Publ
         print(f"dispatch: not before {at:%H:%M} (post_time + {DISPATCH_DELAY.seconds // 60} min); "
               f"{names} still missing, run again at {at:%H:%M}")
         return 1
+    local_today = now.astimezone(v.LOCAL_TZ).date()
+    day_start = dt.datetime.combine(local_today, dt.time(0, 0), tzinfo=v.LOCAL_TZ)
     try:
-        runs = gh.runs()
-        busy = busy_runs(runs)
+        busy = busy_runs(gh.runs(limit=100))
         if busy:
             ids = ", ".join(f"{r.get('databaseId')} ({r.get('status')}) {r.get('url', '')}".strip() for r in busy)
             print(f"dispatch: a {WORKFLOW} run is not finished: {ids}. It skips what is recorded; wait for it "
                   "and run this again")
             return 1
-        today = now.astimezone(v.LOCAL_TZ).date()
-        earlier = [r for r in runs if r.get("event") == "workflow_dispatch"
-                   and (_local(r.get("createdAt")) or now).date() == today]
+        # Every dispatch since local midnight, however many pull request or scheduled runs came after it.
+        dispatched = gh.runs(limit=100, event="workflow_dispatch",
+                             created=day_start.astimezone(dt.timezone.utc).date())
+        earlier = [r for r in dispatched if (_local(r.get("createdAt")) or now).date() == local_today]
         if earlier:
             r = earlier[0]
             print(f"dispatch: {WORKFLOW} was already dispatched today: {r.get('databaseId')} "
-                  f"({r.get('conclusion') or r.get('status')}) {r.get('url', '')}. Not dispatched again: read that "
-                  f"run first ({names} still missing)")
+                  f"({r.get('conclusion') or r.get('status')}) {r.get('url', '')}. It may be a daily or a merge "
+                  f"dispatch (gh run list does not show inputs). Not dispatched again: read that run first "
+                  f"({names} still missing)")
             return 1
         gh.dispatch(EVENT)
-        print(f"dispatched {WORKFLOW} -f event={EVENT} for {names}")
-        for _ in range(5):
-            sleep(3)
-            latest = gh.runs(limit=1)
-            run = latest[0] if latest else {}
-            created = _local(run.get("createdAt"))
-            if run.get("event") == "workflow_dispatch" and created and created >= now - dt.timedelta(minutes=1):
-                print(f"run: {run.get('url') or run.get('databaseId')}")
-                break
-        else:
-            print(f"run: not listed yet; see gh run list --workflow {WORKFLOW} -L 1", file=sys.stderr)
-    except (GhError, ValueError) as exc:
+    except (GhError, OSError, ValueError) as exc:
         print(f"dispatch: {exc}", file=sys.stderr)
         return 2
+    print(f"dispatched {WORKFLOW} -f event={EVENT} for {names}")
+    url = None
+    try:
+        for _ in range(5):
+            sleep(3)
+            latest = gh.runs(limit=1, event="workflow_dispatch")
+            run = latest[0] if latest else {}
+            created = _local(run.get("createdAt"))
+            if created and created >= now - dt.timedelta(minutes=1):
+                url = run.get("url") or str(run.get("databaseId"))
+                break
+    except (GhError, OSError, ValueError) as exc:
+        print(f"dispatched; run not confirmed: {exc}", file=sys.stderr)
+    else:
+        if url:
+            print(f"run: {url}")
+        else:
+            print(f"dispatched; run not confirmed: not listed yet, see gh run list --workflow {WORKFLOW} -L 1",
+                  file=sys.stderr)
     return 1 if rest else 0
 
 

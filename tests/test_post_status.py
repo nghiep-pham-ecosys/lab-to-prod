@@ -76,6 +76,7 @@ class FakeGh:
         self.runs = runs or []
         self.after_dispatch = after_dispatch
         self.calls, self.envs = [], []
+        self.fail_list_after_dispatch = False
 
     def __call__(self, cmd, capture_output=True, text=True, env=None):
         import subprocess
@@ -86,8 +87,16 @@ class FakeGh:
                 self.runs = [self.after_dispatch, *self.runs]
             return subprocess.CompletedProcess(cmd, 0, "", "")
         if cmd[1:3] == ["run", "list"]:
+            if self.fail_list_after_dispatch and self.dispatches():
+                return subprocess.CompletedProcess(cmd, 1, "", "HTTP 502")
+            runs = self.runs
+            if "--event" in cmd:
+                runs = [r for r in runs if r.get("event") == cmd[cmd.index("--event") + 1]]
+            if "--created" in cmd:   # ">=YYYY-MM-DD", a UTC date as GitHub reads it
+                since = cmd[cmd.index("--created") + 1].removeprefix(">=")
+                runs = [r for r in runs if r["createdAt"][:10] >= since]
             limit = int(cmd[cmd.index("-L") + 1])
-            return subprocess.CompletedProcess(cmd, 0, json.dumps(self.runs[:limit]), "")
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(runs[:limit]), "")
         return subprocess.CompletedProcess(cmd, 1, "", "unexpected call")
 
     def dispatches(self):
@@ -229,3 +238,53 @@ def test_a_gh_error_exits_2(tmp_path, capsys):
 def test_dispatch_refuses_the_today_flag(tmp_path):
     state = dispatch_setup(tmp_path)
     assert ps.main(["--root", str(tmp_path), "--state", str(state), "--dispatch", "--today", "2026-11-20"]) == 2
+
+
+def test_a_dispatch_earlier_today_blocks_even_behind_many_newer_runs(tmp_path, capsys):
+    morning = {**NEW_RUN, "databaseId": 7, "status": "completed", "conclusion": "success",
+               "createdAt": "2026-11-20T01:46:00Z"}
+    pr_runs = [{"databaseId": 100 + i, "status": "completed", "conclusion": "success", "url": f"u{i}",
+                "createdAt": "2026-11-20T03:00:00Z", "event": "pull_request"} for i in range(25)]
+    yesterday = {**morning, "databaseId": 6, "createdAt": "2026-11-19T02:00:00Z"}
+    gh = FakeGh(runs=[*pr_runs, morning, yesterday], after_dispatch=NEW_RUN)
+    state = dispatch_setup(tmp_path)
+    assert run_dispatch(tmp_path, state, dt.datetime(2026, 11, 20, 11, 0, tzinfo=TZ), gh) == 1
+    assert gh.dispatches() == []
+    out = capsys.readouterr().out
+    assert "already dispatched today: 7" in out and "daily or a merge dispatch" in out
+
+
+def test_a_dispatch_yesterday_does_not_block_today(tmp_path):
+    yesterday = {**NEW_RUN, "databaseId": 6, "status": "completed", "createdAt": "2026-11-19T02:00:00Z"}
+    gh = FakeGh(runs=[yesterday], after_dispatch=NEW_RUN)
+    state = dispatch_setup(tmp_path)
+    assert run_dispatch(tmp_path, state, dt.datetime(2026, 11, 20, 8, 50, tzinfo=TZ), gh) == 0
+    assert len(gh.dispatches()) == 1
+    listed = [c for c in gh.calls if "--created" in c]
+    assert listed and listed[0][listed[0].index("--created") + 1] == ">=2026-11-19"   # 00:00 +07 is 17:00 UTC
+
+
+def test_a_published_status_gap_is_not_dispatched(tmp_path, capsys):
+    gh = FakeGh(runs=[DONE_RUN], after_dispatch=NEW_RUN)
+    state = dispatch_setup(tmp_path, posts=(("2026-11-20", "published"),))
+    assert run_dispatch(tmp_path, state, dt.datetime(2026, 11, 20, 9, 0, tzinfo=TZ), gh) == 1
+    assert gh.calls == []
+    assert "linkedin: status published; a publish run posts only approved posts" in capsys.readouterr().out
+
+
+def test_a_missing_gh_exits_2(tmp_path, capsys):
+    def missing(cmd, **kwargs):
+        raise FileNotFoundError("gh")
+
+    state = dispatch_setup(tmp_path)
+    assert run_dispatch(tmp_path, state, dt.datetime(2026, 11, 20, 8, 50, tzinfo=TZ), missing) == 2
+    assert "dispatch:" in capsys.readouterr().err
+
+
+def test_a_poll_failure_after_the_dispatch_is_not_an_error(tmp_path, capsys):
+    gh = FakeGh(runs=[DONE_RUN], after_dispatch=NEW_RUN)
+    gh.fail_list_after_dispatch = True
+    state = dispatch_setup(tmp_path)
+    assert run_dispatch(tmp_path, state, dt.datetime(2026, 11, 20, 8, 50, tzinfo=TZ), gh) == 0
+    assert len(gh.dispatches()) == 1
+    assert "dispatched; run not confirmed" in capsys.readouterr().err
