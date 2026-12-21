@@ -44,8 +44,8 @@ content setting is how these videos disclose their AI voices and images, so the 
 text (decided 2026-12-11).
 
 Staging is the author's approval of a batch. The `youtube-upload` workflow (`.github/workflows/youtube-upload.yml`)
-drains the queue every day at 08:30 UTC (00:30 or 01:30 Pacific, after YouTube's daily reset at midnight Pacific
-time; GitHub may start it hours late, lab-to-prod#32, which is still after the reset):
+drains the queue every day at 08:07 UTC (00:07 or 01:07 Pacific, after YouTube's daily reset at midnight Pacific
+time), with a backup run at 12:37 UTC; GitHub may start either hours late (lab-to-prod#32), still after the reset:
 
 1. `python -m publish.youtube_queue` picks the staged batches: draft releases tagged `yt-<job>-<lang>` that hold
    `manifest.json` (stage-upload adds it last, so a draft still being staged waits), oldest first. A batch whose
