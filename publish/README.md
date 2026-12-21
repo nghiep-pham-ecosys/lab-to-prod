@@ -305,6 +305,9 @@ needs `--at`.
 
 Each morning, `python tools/post_status.py --fetch` lists every channel of the last 7 days' posts against the record
 on the `publish-state` branch and exits 1 on a gap, with the next step for each one.
+With `--dispatch` it also runs `gh workflow run publish.yml -f event=daily` once, from `post_time` + 15 min, when a
+`daily` API channel of today's post is missing and no `publish` run is queued, running or already dispatched today
+(`docs/operations.md`).
 Posts made outside the weekly folders use a stable slug key, for example `notes:en-4-agent-loop`.
 
 ## Guarantees
