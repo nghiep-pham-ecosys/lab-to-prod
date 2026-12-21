@@ -30,9 +30,12 @@ run-name: youtube upload ${{ (github.event_name == 'schedule' || inputs.live) &&
 
 on:
   schedule:
-    # 08:30 UTC = 00:30 PST / 01:30 PDT: after YouTube's daily quota reset at midnight Pacific time, in both seasons.
-    # GitHub may start a scheduled run hours late (lab-to-prod#32); a late start still falls after the reset.
-    - cron: "30 8 * * *"
+    # 08:07 UTC = 00:07 PST / 01:07 PDT: just after YouTube's daily quota reset at midnight Pacific time, in both
+    # seasons, and off the busy :00/:30 slots. GitHub may still start a scheduled run hours late (lab-to-prod#32; the
+    # 08:30 run of 2026-12-20 started at 14:44), so a backup run at 12:37 UTC drains whatever is left; an empty queue
+    # is a no-op and the concurrency group keeps the two from overlapping (lab-to-prod#121).
+    - cron: "7 8 * * *"
+    - cron: "37 12 * * *"
   workflow_dispatch:
     inputs:
       tag:
