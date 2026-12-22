@@ -1,0 +1,11 @@
+vapour density   rho_V = 3.6738 kg/m3
+vapour flow      Q_V   = 0.03430 m3/s
+allowed velocity u_max = 1.0306 m/s
+diameter         D     = 0.2058 m
+height           H     = 0.8234 m
+volume           V     = 0.02740 m3
+K = 0.07 m/s: D = 0.2058 m -> 0.2911 m with twice the vapour, ratio 1.41421
+K = 0.107 m/s: D = 0.1665 m -> 0.2355 m with twice the vapour, ratio 1.41421
+sqrt(2) = 1.41421
+volume at H / D = 4: 0.02740 m3 -> 0.07750 m3 with twice the vapour, ratio 2.828
+2 ** 1.5 = 2.828
