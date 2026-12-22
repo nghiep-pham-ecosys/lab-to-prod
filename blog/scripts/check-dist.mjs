@@ -1,6 +1,8 @@
 // Smoke test of the built site: run after `astro build`.
 import fs from 'node:fs';
 import path from 'node:path';
+import YAML from 'yaml';
+import { isLiveDay, noteDay } from '../src/live.mjs';
 
 const dist = path.resolve('dist');
 const base = '/lab-to-prod';
@@ -49,8 +51,53 @@ for (const a of articles) {
 need(read('rss.xml').includes('<item>'), 'rss.xml has no items');
 need(read('robots.txt').includes('sitemap-index.xml'), 'robots.txt does not point to the sitemap');
 
+// Notes (lab-to-prod#125). Every approved or published post folder has its note page and image, even before
+// its day, so a scheduled link to it works. Before its day the page has noindex and no other page, rss.xml or
+// sitemap links to it. On and after its day it has no noindex and the notes index, rss.xml and sitemap list it.
+const contentRoot = path.resolve('..', 'content');
+const notes = [];
+for (const week of fs.readdirSync(contentRoot).filter((d) => /^\d{4}-W\d{2}$/.test(d)).sort()) {
+  for (const folder of fs.readdirSync(path.join(contentRoot, week)).sort()) {
+    const file = path.join(contentRoot, week, folder, 'post.md');
+    if (!fs.existsSync(file)) continue;
+    const m = fs.readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---\n/);
+    const meta = (m && YAML.parse(m[1])) ?? {};
+    if (!['approved', 'published'].includes(meta.status)) continue;
+    notes.push({ id: folder, image: fs.existsSync(path.join(contentRoot, week, folder, 'image.png')) });
+  }
+}
+const sitemaps = fs.readdirSync(dist).filter((f) => /^sitemap-\d+\.xml$/.test(f)).map(read).join('\n');
+const rssXml = read('rss.xml');
+const notesIndex = read('notes/index.html');
+const noindex = /<meta name="robots" content="noindex"/;
+let future = 0;
+for (const { id, image } of notes) {
+  const page = `notes/${id}/index.html`;
+  if (!fs.existsSync(path.join(dist, page))) { fail.push(`note ${id}: no page ${page}`); continue; }
+  need(!image || fs.existsSync(path.join(dist, 'notes', `${id}.png`)), `note ${id}: no image notes/${id}.png`);
+  const html = read(page);
+  const link = `${base}/notes/${id}/`;
+  const day = noteDay(id);
+  if (day && !isLiveDay(day)) {
+    future += 1;
+    need(noindex.test(html), `future note ${id}: page has no noindex`);
+    need(!rssXml.includes(link), `future note ${id}: listed in rss.xml`);
+    need(!sitemaps.includes(link), `future note ${id}: listed in the sitemap`);
+    for (const other of pages) {
+      if (path.relative(dist, other) !== page && fs.readFileSync(other, 'utf8').includes(link)) {
+        fail.push(`future note ${id}: linked from ${path.relative(dist, other)}`);
+      }
+    }
+  } else {
+    need(!noindex.test(html), `live note ${id}: page has noindex`);
+    need(notesIndex.includes(`href="${link}"`), `live note ${id}: not on notes/index.html`);
+    need(rssXml.includes(link), `live note ${id}: not in rss.xml`);
+    need(sitemaps.includes(link), `live note ${id}: not in the sitemap`);
+  }
+}
+
 if (fail.length) {
   console.error(fail.map((f) => `FAIL ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`dist ok: ${pages.length} pages, ${articles.length} article(s)`);
+console.log(`dist ok: ${pages.length} pages, ${articles.length} article(s), ${notes.length} note(s), ${future} before their day`);

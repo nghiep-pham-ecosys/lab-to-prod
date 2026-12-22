@@ -12,8 +12,9 @@ interface Props {
   type?: 'website' | 'article';
   published?: Date;
   jsonLd?: Record<string, unknown>;
+  noindex?: boolean; // keep the page out of search results (a note before its day)
 }
-const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd } = Astro.props;
+const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd, noindex = false } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.short}` : `${SITE.title} — AI engineering, ML and climate notes`;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const ogImage = abs(image, Astro.site);
@@ -29,6 +30,7 @@ const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="author" content={SITE.author} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <link rel="alternate" type="application/rss+xml" title={SITE.title} href={url('/rss.xml')} />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />

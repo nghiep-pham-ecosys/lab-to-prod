@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
+import { isLiveDay } from './live.mjs';
 
 const repoRoot = path.resolve(process.cwd(), '..');
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -11,12 +12,8 @@ export const url = (p: string) => `${base}${p.startsWith('/') ? p : `/${p}`}`;
 /** Absolute URL for canonical links, feeds and Open Graph. */
 export const abs = (p: string, site: URL | undefined) => new URL(url(p), site).toString();
 
-const today = () =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
-
 /** Dated content only appears on or after its day (the site is rebuilt daily). */
-export const isLive = (date: Date) =>
-  process.env.SHOW_FUTURE === '1' || date.toISOString().slice(0, 10) <= today();
+export const isLive = (date: Date) => isLiveDay(date.toISOString().slice(0, 10));
 
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

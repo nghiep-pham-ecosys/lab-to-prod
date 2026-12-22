@@ -4,13 +4,17 @@ import Base from '../../layouts/Base.astro';
 import { SITE } from '../../site';
 import { abs, fmtDate, isLive, seriesName, url } from '../../lib';
 
+// Every note gets its page, even before its day: a scheduled X reply links to it, and that link must not
+// return 404. A note before its day has noindex and stays out of the index, series pages, RSS and sitemap
+// (liveNotes() and the sitemap filter in astro.config.mjs). The daily rebuild lifts both on its day.
 export async function getStaticPaths() {
-  const notes = await getCollection('notes', (n) => isLive(n.data.date));
+  const notes = await getCollection('notes');
   return notes.map((note) => ({ params: { id: note.id }, props: { note } }));
 }
 const { note } = Astro.props;
 const { Content } = await render(note);
 const d = note.data;
+const future = !isLive(d.date);
 const image = d.hasImage ? `/notes/${note.id}.png` : undefined;
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -23,7 +27,7 @@ const jsonLd = {
   mainEntityOfPage: new URL(Astro.url.pathname, Astro.site).toString(),
 };
 ---
-<Base title={d.title} description={d.description} image={image} imageAlt={d.imageAlt} type="article" published={d.date} jsonLd={jsonLd}>
+<Base title={d.title} description={d.description} image={image} imageAlt={d.imageAlt} type="article" published={d.date} jsonLd={jsonLd} noindex={future}>
   <article>
     <p class="kicker"><a href={url(`/series/${d.series}/`)}>{seriesName(d.series)}</a> · Part {d.part}</p>
     <h1>{d.title}</h1>
