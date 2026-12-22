@@ -346,3 +346,34 @@ entries:
       Long jobs refuse inputs, venvs and output folders under /tmp (exit 3), each path checked as written and resolved
       because a venv's bin/python links out of the venv; stage-upload counts the day's YouTube uploads in Pacific time
       and refuses past 10.
+  - id: psl-shortcut-column
+    repo: process-sim-lab
+    ref: https://github.com/nghiep-pham-ecosys/process-sim-lab/pull/33
+    merged: 2026-11-25
+    what: >-
+      A shortcut distillation unit: Fenske minimum stages, Underwood minimum reflux and Gilliland actual stages, with
+      a runner tool and JSON schema, unit tests against a textbook case and an eleventh evaluation case
+      (benzene-toluene-cumene).
+  - id: ecosys-merge-exit-status
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/171
+    merged: 2026-12-21
+    what: >-
+      A shell hook blocks a merge-tool call whose stdout goes to a file when the line's exit status ends on a later
+      command such as `cat log`; the line must end on a grep for the MERGED verdict, the merge itself, or keep `$?`
+      right after it. A usage error of the merge tool now also prints a VERDICT: ERROR line on stdout.
+  - id: ecosys-context-watch
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/185
+    merged: 2026-12-21
+    what: >-
+      A prompt hook reads the last main-thread reply of a Claude Code transcript, sums input_tokens, cache creation
+      and cache read tokens as the context size, and warns once per 50k-token step past a threshold; it never blocks.
+      The same change adds a narrow subagent type with no MCP tools.
+  - id: ecosys-context-watch-400k
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/191
+    merged: 2026-12-22
+    what: >-
+      The context warning's default threshold moves from 150k to 400k tokens (then 450k, 500k, ...), with a test for
+      the new default.

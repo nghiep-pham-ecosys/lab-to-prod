@@ -1,0 +1,6 @@
+exit 0  fail > log; cat log
+exit 2  fail > log && cat log
+exit 2  fail > log; rc=$?; cat log; exit $rc
+exit 1  echo 'VERDICT: ERROR' > log; grep -q 'VERDICT: MERGED' log
+exit 0  fail | cat
+exit 2  set -o pipefail; fail | cat

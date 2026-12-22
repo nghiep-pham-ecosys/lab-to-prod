@@ -298,6 +298,32 @@ weeks:
         slug: cloud-p8
         topic: "A not-under-/tmp check that resolves symlinks first lets a /tmp venv through: check as written and resolved"
         work: nms-tmp-guard-upload-count
+  - week: 2027-W01
+    stage: three-a-week
+    experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); review after four weeks"
+    # Drafted on 22 Dec from merged work no earlier post used. No Saturday article and no Shorts yet (the Shorts
+    # wait for a render slot and come in their own pull request). Monday is the simulation post: the flowsheet
+    # episodes on Rachford-Rice, Antoine and recycle already ran as parts 2, 4 and 5, so this one takes the sizing
+    # block (psl-mcp-server was part 6 of AI Engineering, so it is not used again).
+    items:
+      - date: 2027-01-04
+        series: simulation
+        part: 7
+        slug: sim-p7
+        topic: "Twice the vapour, 1.41 times the drum: Souders-Brown sizing in the solved flowsheet JSON"
+        work: psl-sizing-json
+      - date: 2027-01-06
+        series: ai-engineering
+        part: 14
+        slug: ai-eng-p14
+        topic: "input_tokens is not the context size: with prompt caching, add the cache reads and writes"
+        work: [ecosys-context-watch, ecosys-context-watch-400k]
+      - date: 2027-01-08
+        series: cloud-devops
+        part: 9
+        slug: cloud-p9
+        topic: "merge > log; cat log exits with cat's status: end the line on the verdict, or keep $?"
+        work: ecosys-merge-exit-status
 
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with
