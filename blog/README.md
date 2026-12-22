@@ -14,6 +14,11 @@ Astro site, deployed to GitHub Pages at `https://nghiep-pham-ecosys.github.io/la
 Dated content appears on or after its date (Asia/Ho_Chi_Minh). The site is rebuilt every
 morning, so a note merged on Sunday shows up on its own day.
 
+A note's page and image are built before its day, so a scheduled X reply that links to it never
+returns 404. Until its day the page has `noindex` and stays out of the home page, the notes and
+series pages, `rss.xml` and the sitemap (`src/live.mjs`). `scripts/check-dist.mjs` checks both
+sides on every build.
+
 ## Run locally (Node 24)
 
 ```bash
