@@ -1,0 +1,141 @@
+{
+  "week": "2027-W01",
+  "judged_at": "2026-12-22T10:35:13+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2027-01-04-sim-p7": {
+      "sha256": "b62c1971fed57f11dcf338723f49f6f87622c0d3a279aa0f792298fb2c04c72e",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Work opened: process-sim-lab PR 35 (merged 2026-11-25, gh pr view/diff): units/flash_drum_sizing.py, tests/test_flash_drum_sizing.py, the result JSON sizing block. Every built claim is in the change: sizing block in the solved JSON, drum diameter/height/volume, the Souders-Brown equations, the test inputs (1.25+0.75+0.5 mol/s, 330 K, 2 bar, illustrative molar masses, 800 kg/m3, K 0.07 with demister pad citing Towler and Sinnott ch. 16, H/D 4), u_max 1.0306 and D 0.20585 asserted, the sqrt(2) ratio asserted to places=12, heads and liquid hold-up left out per the docstring. sizing.py ran and matches sizing.expected exactly (0.2058 -> 0.2911 m, ratio 1.41421 for K 0.07 and 0.107, volume 0.02740 -> 0.07750 m3, 2.828). Doubling all component flows keeps the composition, so rho_V and u_max stay: correct. Wikipedia confirms k = 0.107 m/s with a mesh pad (GPSA). Image matches the text. Imprecise: 'The volume does not follow the diameter.' reads as if volume were independent of D; it scales with D cubed. Fix: 'The volume grows faster than the diameter: at a fixed H / D it goes with D cubed, 2.83 times.' Also 'my toy script' mislabels a script that reuses the real test inputs; and the K-independence of the ratio follows from the algebra, the script only illustrates it. Sources: the Elsevier page names the book but does not show K = 0.07, and Wikipedia is secondary; a primary page that states the K value (or the 1934 paper/GPSA if reachable) would raise sources to 5. No banned info: public repo, no names.",
+      "format": {
+        "linkedin": {
+          "words": 268,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 110,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            241
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "sizing.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-06-ai-eng-p14": {
+      "sha256": "1ae8f5bcb25d2853a5beee18f04658fa9b5d53b9f06f06dbcc83f8d5eed0ce9d",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 4,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Work opened: ecosys PR 185 (merged 2026-12-21) and PR 191 (merged 2026-12-22), gh pr view/diff. In the change: a UserPromptSubmit hook context-watch.py, USAGE_KEYS = input + cache creation + cache read of the last assistant record, isSidechain records skipped, STEP 50_000, never blocks/exit 0, 150k default in 185 moved to 400k in 191 with a test; the test helper reply(cache_read, inp=3, write=0) and reply(212_000) back the toy record. context_size.py ran and matches its .expected (212,003; 150,000). Prompt caching docs fetched today: 'The input_tokens field represents only the tokens that come after the last cache breakpoint', total_input_tokens formula, cache writes 1.25x/2x and reads 0.1x (0.05x or 0.025x on some models) of base input: 'priced differently' holds. Toy example is labelled in post, X and image. Imprecise: 'That field can say 3 while the model re-reads 212,000 tokens.' With caching the cached prefix is not reprocessed; it is still in the context the model attends to, but 're-reads' invites the reply that caching exists to avoid that. Fix: 'That field can say 3 while the prompt holds 212,003 tokens.' (same for 'every call re-reads the whole context' -> 'every call carries the whole context'). Voice: Facebook 'the pieces of text it counts in' is clumsy; 'over 200,000 tokens (the units a model counts text in)' reads better. No banned info: public repo PR links, synthetic numbers.",
+      "format": {
+        "linkedin": {
+          "words": 236,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 104,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            263
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "context_size.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-08-cloud-p9": {
+      "sha256": "ad3bd992d0b7a778b7b250037018b59f995448715556bb140354572408ff4b5b",
+      "scores": {
+        "technical_accuracy": 4,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Work opened: ecosys PR 171 (merged 2026-12-21, gh pr view/diff), issue 159 and the S38 lesson in skills/lessons/lessons.md. In the change: shell-guard MergeVerdictTest blocks a merge with stdout to a file that ends on cat, allowed endings (MERGED grep on that file, the merge at the end of the && chain, $? kept right after), VerdictArgumentParser prints 'VERDICT: ERROR' on stdout for a usage error with exit 2 kept; the lesson and issue show 'merge <org/repo> <n> > log; cat log' in the background, argparse refusing the positional repo, exit 2 with an empty log, the task exiting 0 from cat. exit_status.py ran with bash and matches its .expected (0, 2, 2, 1, 0, 2). Bash manual Lists and Pipelines say what the post quotes. Image code lines match the script output. Imprecise: the hook '0 was the exit status of a merge call that merged nothing.' (LinkedIn, X, Telegram) says the merge call exited 0, while the body says the tool exited 2 and the point of the post is that 0 was cat's. Fix: '0 was the exit status of a background merge that merged nothing.' or '0 was the exit status of a merge line that merged nothing.' Minor: 'In a toy script next to this post' points LinkedIn readers to a file they cannot see; 'in a toy script on the blog' is clearer. No banned info: public repo, generic org/repo placeholder.",
+      "format": {
+        "linkedin": {
+          "words": 268,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 108,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            265
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "exit_status.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    }
+  }
+}
