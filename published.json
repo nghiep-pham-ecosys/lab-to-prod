@@ -795,12 +795,26 @@
       "id": "urn:li:share:7540585676946382848",
       "url": "https://www.linkedin.com/feed/update/urn:li:share:7540585676946382848/"
     },
+    "x": {
+      "at": "2026-12-22T08:13:49+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2135287682360393920",
+      "via": "chrome"
+    },
     "youtube": {
       "at": "2026-12-20T06:18:18+00:00",
       "captions": true,
       "id": "2EGPQUnpavg",
       "scheduled_for": "2026-12-22T12:00:00.000Z",
       "url": "https://www.youtube.com/shorts/2EGPQUnpavg"
+    }
+  },
+  "2026-12-21:reply": {
+    "x": {
+      "at": "2026-12-22T08:14:32+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2135287859636838464",
+      "via": "chrome"
     }
   },
   "2026-12-23": {
