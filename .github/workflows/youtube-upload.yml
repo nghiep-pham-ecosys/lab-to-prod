@@ -128,6 +128,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/results"
           failed=0
           left=()
+          retry() {  # three tries
+            local try
+            for try in 1 2 3; do
+              if "$@"; then return 0; fi
+              if [ "$try" -lt 3 ]; then sleep $((try * 10)); fi
+            done
+            return 1
+          }
+          # --clobber deletes the old asset before it uploads the new one, so a failed upload may leave none.
+          keep_result() {
+            retry env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
+              gh release upload "$tag" "$batch/result.json" --clobber --repo "$GITHUB_REPOSITORY"
+          }
+          has_result() {
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name' | grep -qx result.json
+          }
           for tag in "${tags[@]}"; do
             [ -n "$tag" ] || continue
             if [ "${#left[@]}" -gt 0 ]; then left+=("$tag"); continue; fi
@@ -161,27 +178,48 @@ jobs:
             rc=0
             env -u GH_TOKEN python -m publish.youtube_release "${args[@]}" || rc=$?
             check_rc=0
-            result_kept=true
+            kept=true  # the draft holds a result.json with every video id of this run
             if [ "$LIVE" = "true" ] && [ -f "$batch/result.json" ]; then
-              # read-only; writes live_check into result.json, so it runs before the file is kept
+              mkdir -p "$RUNNER_TEMP/results/$tag"
+              cp "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
+              keep_result || kept=false  # before the check: the video ids are safe whatever happens next
+              # read-only; writes live_check into result.json
               env -u GH_TOKEN python -m publish.youtube_live_check --assets "$batch" --tag "$tag" \
                 --summary "$GITHUB_STEP_SUMMARY" || check_rc=$?
               if [ "$check_rc" -ne 0 ] && [ "$check_rc" -ne 3 ]; then  # 3: no quota left for the check, the next run does it
                 echo "::error::live check of $tag failed; see the job summary"
                 failed=1
               fi
-              mkdir -p "$RUNNER_TEMP/results/$tag"
-              cp "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
-              env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
-                gh release upload "$tag" "$batch/result.json" --clobber --repo "$GITHUB_REPOSITORY" || { failed=1; result_kept=false; }
+              if [ "$kept" = "false" ] || ! cmp -s "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"; then
+                cp "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
+                if keep_result; then
+                  kept=true
+                else
+                  failed=1
+                  # the first copy may have survived: it has the video ids, only live_check is missing
+                  if [ "$kept" = "true" ] && ! has_result; then kept=false; fi
+                fi
+              fi
             fi
             rm -f "$RUNNER_TEMP/current"
-            # A complete batch whose check did not pass keeps its draft for the next check, but only with its
-            # result.json: a draft without it would be uploaded a second time.
+            # A complete batch whose check did not pass keeps its draft for the next check. A draft without the video
+            # ids would be uploaded a second time: a complete one is deleted, an unfinished one loses manifest.json,
+            # so neither the queue nor a run by tag can upload it.
             if [ "$LIVE" = "true" ] && grep -qx 'complete=true' "$RUNNER_TEMP/out" 2>/dev/null \
-                && { [ "$check_rc" -eq 0 ] || [ "$result_kept" = "false" ]; }; then
-              env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
-                gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY" || failed=1
+                && { [ "$check_rc" -eq 0 ] || [ "$kept" = "false" ]; }; then
+              retry env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
+                gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY" || {
+                  failed=1
+                  if [ "$kept" = "false" ]; then echo "::error::delete the draft $tag before the next run, or its videos go up twice"; fi
+                }
+            elif [ "$kept" = "false" ]; then
+              failed=1
+              if retry env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
+                  gh release delete-asset "$tag" manifest.json --yes --repo "$GITHUB_REPOSITORY"; then
+                echo "::error::result.json of $tag could not be kept; manifest.json was taken off the draft, so it waits for a repair (publish/README.md, Live check)"
+              else
+                echo "::error::result.json of $tag could not be kept and the draft is still in the queue: delete it before the next run, or its videos go up twice"
+              fi
             fi
             if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then failed=1; fi  # 3: stopped at a daily limit, not a failure
             if grep -qx 'limit=true' "$RUNNER_TEMP/out" 2>/dev/null; then left+=("$tag"); fi

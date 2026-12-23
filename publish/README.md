@@ -53,9 +53,9 @@ time), with a backup run at 12:37 UTC; GitHub may start either hours late (lab-t
 1. `python -m publish.youtube_queue` picks the staged batches: draft releases tagged `yt-<job>-<lang>` that hold
    `manifest.json` (stage-upload adds it last, so a draft still being staged waits), oldest first. A batch whose
    upload has started is picked again and continues.
-2. For each batch, in that order: download, `python -m publish.youtube_release --live`, read the batch back from
-   YouTube (`python -m publish.youtube_live_check`, see "Live check" below), keep `result.json` on the draft release,
-   delete the release when the batch is complete and the check passed.
+2. For each batch, in that order: download, `python -m publish.youtube_release --live`, keep `result.json` on the
+   draft release, read the batch back from YouTube (`python -m publish.youtube_live_check`, see "Live check" below),
+   keep `result.json` again with the outcome, delete the release when the batch is complete and the check passed.
 3. When YouTube answers `uploadLimitExceeded` (the channel's daily uploads) or `quotaExceeded` (the project's daily
    units), the run makes no more calls. The job summary lists the batches that wait, the run ends **green**, and the
    next day's run continues from `result.json`. A video whose captions or playlist step was stopped by the limit is
@@ -131,20 +131,29 @@ token already has (`youtube.force-ssl`). For every uploaded item it checks:
 | `schedule` | before the publish time: not private, or another `publishAt`; after it (15 minutes of grace): not public |
 | `title` | a Short's title has no `#Shorts` at its end, or is a chapter name of the batch's long video or a word such as "Intro"; a long video's title is such a word or has `#Shorts` |
 | `description` | a long video lacks a part of the channel template (hook, In this video, Tiếng Việt, Chapters from 0:00, Links or Sources, Credits, Playlist); a Short lacks its `Full video:` or `Tiếng Việt:` line |
-| `staged_title`, `staged_description` | the live text is not the staged text (left out when the staged text itself breaks the rule above) |
+| `staged_title`, `staged_description` | the live text is not the staged text and breaks the rule above. A different text that keeps the rule is a `warning`: shown, not failed |
 | `playlist` | the video is not in the playlist it was added to |
 | `thumbnail` | a long video staged with a thumbnail has no custom one (`contentDetails.hasCustomThumbnail`) and no upload try is left |
 
+- Titles and descriptions may be improved on YouTube while the draft is kept: a text that matched the staged one in any
+  check (`matched`) is not compared with it again; only the form rules still apply. When the staged text itself breaks
+  a rule it is never compared, so the corrected text on YouTube passes.
 - The publish time is the one the upload sent (`publish_at` in `result.json`), so a batch moved with `publish_at` passes.
 - What a daily limit left for the next run, and a thumbnail with tries left, is `waiting`: not a failure.
-- YouTube may lag right after an insert, so a failed read is repeated after 10, 20 and 40 s.
+- YouTube may lag right after an insert, so a failed read is repeated after 10, 20 and 40 s. When the check before it already
+  failed in the same checks, one read without waits is enough.
 - When the answer has no `hasCustomThumbnail` at all although `thumbnails.set` succeeded, the check is `unknown`: shown,
   not failed. A long video staged without a thumbnail has no `thumbnail` check.
 - **A failed check turns the run red and keeps the draft release** with its `result.json`. The next run uploads
   nothing (every item has its video id) and only checks again. Correct the video in Studio or through
   `youtube-metadata`; the next check then passes and the draft goes. To end the checks without a correction, delete
-  the draft. If `result.json` cannot be kept, a complete batch's draft is deleted as before, because a draft without
-  it would be uploaded again.
+  the draft.
+- `result.json` goes to the draft twice: right after the upload, so the video ids are safe, and after the check. Each
+  upload has three tries, because `gh release upload --clobber` deletes the old asset first. When no copy with the
+  video ids is left on the draft, the run is red and the draft is made safe against a second upload: a complete batch's
+  draft is deleted, and an unfinished one loses its `manifest.json`, so nothing picks it up. To repair that one, put
+  `result.json` (from the run's artifact) and then `manifest.json` (the `manifest` in motion-studio's
+  `<job>.<lang>.staged.json`) back on the draft.
 - When the quota is used up before the check, it is `not_checked`: the run stays green, the draft stays and the next
   run checks. Exit codes: 0 passed or waiting, 1 failed (or the calls failed), 3 left for the next run.
 
@@ -157,13 +166,25 @@ artifact. `motion-studio finish-upload` can copy the block as it is:
   "items": {
     "rag.en": {"video_id": "<id>", "status": "failed",
                "checks": {"found": "ok", "schedule": "ok", "playlist": "failed"},
-               "problems": ["playlist: the video is not in its playlist"]}}}
+               "problems": ["playlist: the video is not in its playlist"], "warnings": []}},
+  "matched": {"rag.en": ["staged_description", "staged_title"]}}
 ```
+
+The check never changes the top-level `complete` of `result.json`. The two fields together say what happened:
+
+| `complete` | `live_check.status` | Meaning |
+| --- | --- | --- |
+| `true` | `passed` | every item is uploaded and as staged |
+| `true` | `failed` | every item is uploaded, but at least one is not right on YouTube (`live_check.items.<key>.problems`) |
+| `true` | `waiting` or `not_checked`, or no `live_check` | every item is uploaded; a thumbnail or the check itself waits |
+| `false` | any | the upload is not finished: an item, its captions or its playlist step failed or waits for the next run |
+
+The run is red in the second row as well as after a failed upload, so read these fields, not the run's conclusion.
 
 - `status` of the block: `passed` (every item of the batch), `failed`, `waiting` (nothing failed, but an item or step is
   not done yet) or `not_checked` (`error` says why). Only `passed` means the batch is live and complete.
-- `items` holds the uploaded items by manifest key, each `passed`, `failed` or `waiting`; a check is `ok`, `failed`,
-  `waiting` or `unknown`.
+- `items` holds the uploaded items by manifest key, each `passed`, `failed` or `waiting`; a check is `ok`, `warning`,
+  `failed`, `waiting` or `unknown`.
 
 ## Titles, descriptions and playlists of videos already up
 

@@ -18,13 +18,15 @@ Checks per uploaded item (names as in the log and in result.json):
   "Intro"; a long video's title is not such a word and has no #Shorts.
 - ``description``: a long video has the parts of the channel template (``long_parts``); a Short has a "Full video:"
   and a "Tiếng Việt:" line.
-- ``staged_title``, ``staged_description``: the live text is the staged text. Left out when the staged text itself
-  breaks the rule above, because then a corrected text on YouTube is right.
+- ``staged_title``, ``staged_description``: the live text is the staged text. A difference is a ``warning`` when the
+  live text keeps the rule above (it was improved on YouTube), else failed. A text that matched once is not compared again
+  (``matched`` in the block keeps that), so it stays ok. Left out when the staged text itself breaks the rule.
 - ``playlist``: the video is in the playlist it was added to.
 - ``thumbnail``: a long video staged with a thumbnail has a custom one: ``contentDetails.hasCustomThumbnail``.
 
 A step the upload still has to do (stopped at a daily limit, or a thumbnail with tries left) is ``waiting``, not failed.
-Right after an insert the API may lag, so a failed read is repeated after ``RETRY_WAITS`` seconds.
+Right after an insert the API may lag, so a failed read is repeated after ``RETRY_WAITS`` seconds, unless the check
+before it (the block already in result.json) failed in the same checks: then one read is enough.
 
 Docs read 24 Dec 2026:
   https://developers.google.com/youtube/data/reference/rest/v3/videos
@@ -41,10 +43,12 @@ The block in result.json (``motion-studio finish-upload`` may copy it as it is):
     "live_check": {"version": 1, "status": "failed", "checked_at": "2026-12-24T08:20:00+00:00", "attempts": 4,
                    "items": {"rag.en": {"video_id": "...", "status": "failed",
                                         "checks": {"found": "ok", "schedule": "failed", "playlist": "ok", ...},
-                                        "problems": ["schedule: ..."]}}}
+                                        "problems": ["schedule: ..."], "warnings": []}},
+                   "matched": {"rag.en": ["staged_description", "staged_title"]}}
 
 ``status``: passed, failed, waiting (nothing failed, some item or step is not done yet) or not_checked (the calls did
-not get through; ``error`` says why). An item has passed, failed or waiting; a check has ok, failed, waiting or unknown.
+not get through; ``error`` says why). An item has passed, failed or waiting; a check has ok, warning, failed, waiting or unknown.
+The check never changes ``complete``: true with a failed check means every item is uploaded and one is not right.
 Exit codes: 0 passed or waiting, 1 failed or not checked, 3 not checked because of a daily limit or the PAUSE file.
 """
 from __future__ import annotations
@@ -67,6 +71,7 @@ LIST_BATCH = 50                             # ids per videos.list call, items pe
 MAX_PAGES = 100                             # 5,000 items: more than a YouTube playlist holds (verify)
 RETRY_WAITS = (10, 20, 40)                  # seconds before the 2nd, 3rd and 4th read
 PUBLISH_GRACE = dt.timedelta(minutes=15)    # how late YouTube may make a scheduled video public
+STAGED = ("staged_title", "staged_description")
 HEADINGS = ("In this video", "Tiếng Việt", "Chapters", "Links", "Sources", "Credits")
 GENERIC_TITLES = ("intro", "introduction", "recap", "outro", "summary", "welcome")  # as motion-studio ytcopy
 SHORTS_TAG_RE = re.compile(r"\s*#shorts\s*$", re.I)
@@ -173,15 +178,27 @@ def schedule_problem(status: dict, when: dt.datetime, now: dt.datetime) -> str |
 
 
 def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[str]], chapters: set[str],
-               now: dt.datetime) -> dict:
-    """Compare one uploaded item with what YouTube returned for it (``live``: the video resource, None if missing)."""
+               now: dt.datetime, matched: set[str]) -> dict:
+    """Compare one uploaded item with what YouTube returned for it (``live``: the video resource, None if missing).
+    ``matched`` names the staged texts that an earlier read found on YouTube."""
     checks: dict[str, str] = {}
     problems: list[str] = []
+    warnings: list[str] = []
 
     def note(name: str, problem: str | None) -> None:
         checks[name] = "failed" if problem else "ok"
         if problem:
             problems.append(f"{name}: {problem}")
+
+    def compare(field: str, text: str) -> None:
+        name = f"staged_{field}"
+        if name in matched or clean(text) == clean(it[field]):
+            checks[name] = "ok"
+        elif checks[field] == "ok":
+            checks[name] = "warning"
+            warnings.append(f"{name}: the {field} on YouTube keeps the rules but differs from the staged one")
+        else:
+            note(name, f"differs from the staged {field}")
 
     note("found", None if live is not None else "videos.list does not return the video")
     if live is not None:
@@ -191,11 +208,10 @@ def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[s
                                           parse_time(done.get("publish_at") or it["publish_at"], it["key"]), now))
         note("title", title_problem(it["kind"], title, chapters))
         if not title_problem(it["kind"], it["title"], chapters):
-            note("staged_title", None if clean(title) == clean(it["title"]) else "differs from the staged title")
+            compare("title", title)
         note("description", description_problem(it, title, description))
         if not description_problem(it, it["title"], it["description"]):
-            note("staged_description", None if clean(description) == clean(it["description"])
-                 else "differs from the staged description")
+            compare("description", description)
         if it.get("thumbnail"):
             custom = (live.get("contentDetails") or {}).get("hasCustomThumbnail")
             was_set = (done.get("thumbnail") or {}).get("set") is True
@@ -215,7 +231,8 @@ def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[s
     if done.get("captions_pending"):
         checks["captions"] = "waiting"
     status = "failed" if problems else "waiting" if "waiting" in checks.values() else "passed"
-    return {"video_id": done["video_id"], "status": status, "checks": checks, "problems": problems}
+    return {"video_id": done["video_id"], "status": status, "checks": checks, "problems": problems,
+            "warnings": warnings}
 
 
 # ---------------------------------------------------------------- the reads
@@ -253,7 +270,7 @@ def read_members(ctx: Context, playlist_id: str, wanted: set[str], result: dict,
 
 
 def read_back(ctx: Context, items: list[dict], result: dict, chapters: set[str], auth: dict,
-              now: dt.datetime) -> dict[str, dict]:
+              now: dt.datetime, matched: dict[str, set[str]]) -> dict[str, dict]:
     """One read of the uploaded ``items`` and the outcome of each, by key."""
     videos = read_videos(ctx, [result["items"][it["key"]]["video_id"] for it in items], result, auth)
     wanted: dict[str, set[str]] = {}
@@ -265,7 +282,8 @@ def read_back(ctx: Context, items: list[dict], result: dict, chapters: set[str],
     out = {}
     for it in items:
         done = result["items"][it["key"]]
-        out[it["key"]] = check_item(it, done, videos.get(done["video_id"]), members, chapters, now)
+        out[it["key"]] = check_item(it, done, videos.get(done["video_id"]), members, chapters, now,
+                                    matched.get(it["key"], set()))
     return out
 
 
@@ -274,23 +292,29 @@ def may_settle(outcome: dict) -> bool:
     return any(state == "failed" and name not in ("title", "description") for name, state in outcome["checks"].items())
 
 
+def failures(outcomes: dict[str, dict]) -> set[tuple[str, str, str]]:
+    """(item key, video id, check) of every failed check."""
+    return {(key, got["video_id"], name) for key, got in outcomes.items()
+            for name, state in got["checks"].items() if state == "failed"}
+
+
 # ---------------------------------------------------------------- the run
 
 def summary_table(items: list[dict], block: dict) -> str:
     rows = [f"Result: **{block['status']}** ({block['attempts']} read(s)).", "",
-            "| item | video | result | failed | waiting or unknown |", "| --- | --- | --- | --- | --- |"]
+            "| item | video | result | failed | other notes |", "| --- | --- | --- | --- | --- |"]
     for it in items:
         got = block["items"].get(it["key"])
         if not got:
             rows.append(f"| {it['key']} | - | not checked | - | - |")
             continue
         failed = [name for name, state in got["checks"].items() if state == "failed"]
-        open_ = [f"{name} ({state})" for name, state in got["checks"].items() if state in ("waiting", "unknown")]
+        open_ = [f"{name} ({state})" for name, state in got["checks"].items() if state not in ("ok", "failed")]
         rows.append(f"| {it['key']} | {got['video_id']} | {got['status']} | {', '.join(failed) or '-'} "
                     f"| {', '.join(open_) or '-'} |")
     rows.append("")
     rows += [f"- {key} ({got['video_id']}): {problem}" for key, got in block["items"].items()
-             for problem in got["problems"]]
+             for problem in got["problems"] + got["warnings"]]
     if block.get("error"):
         rows.append(f"The check did not get through: {block['error']}")
     if block["status"] in ("failed", "not_checked"):
@@ -316,6 +340,9 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
     items = manifest["items"]
     up = [it for it in items if (result["items"].get(it["key"]) or {}).get("video_id")]
     ctx.say(f"LIVE CHECK: {len(up)} of {len(items)} item(s) of {tag} are uploaded")
+    before = result.get("live_check") or {}
+    known = failures(before.get("items") or {})
+    matched = {key: set(names) for key, names in (before.get("matched") or {}).items()}
     outcomes: dict[str, dict] = {}
     chapters, auth, error, limited, attempts = batch_chapters(items), None, None, False, 0
     for pause in (0, *RETRY_WAITS) if up else ():
@@ -325,15 +352,17 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
         attempts += 1
         try:
             auth = auth or {"Authorization": f"Bearer {access_token(ctx)}"}
-            outcomes = read_back(ctx, up, result, chapters, auth, clock())
+            outcomes = read_back(ctx, up, result, chapters, auth, clock(), matched)
             error = None
+            for key, got in outcomes.items():
+                matched.setdefault(key, set()).update(n for n in STAGED if got["checks"].get(n) == "ok")
         except DailyLimit as exc:
             error, limited = str(exc)[:200], True
             break
         except (PublishError, OSError, KeyError, ValueError) as exc:
             error = " ".join(str(exc).split())[:200]
             continue
-        if not any(may_settle(got) for got in outcomes.values()):
+        if not any(may_settle(got) for got in outcomes.values()) or failures(outcomes) <= known:
             break
     states = {got["status"] for got in outcomes.values()}
     # an error in a later read does not hide what an earlier read found
@@ -341,7 +370,7 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
         "waiting" if "waiting" in states or len(up) < len(items) else "passed"
     block = {"version": VERSION, "status": status,
              "checked_at": clock().astimezone(dt.timezone.utc).isoformat(timespec="seconds"), "attempts": attempts,
-             "items": outcomes}
+             "items": outcomes, "matched": {key: sorted(names) for key, names in matched.items() if names}}
     if error:
         block["error"] = error
     result["live_check"] = block

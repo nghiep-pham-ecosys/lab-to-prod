@@ -118,6 +118,7 @@ class Batch:
             "VIDSHORT001": self.live(self.short, "2026-12-02T12:00:00Z", {})}
         self.playlists = {"PL1": ["OTHERVIDEO1", "VIDLONG0001", "VIDSHORT001"]}
         self.waits = []
+        self.complete, self.previous = True, None  # result.json as the upload and an earlier check left it
 
     @staticmethod
     def live(it, publish_at, details):
@@ -131,8 +132,9 @@ class Batch:
         (self.assets / "manifest.json").write_text(json.dumps(
             {"version": 1, "tag": TAG, "job": "example", "items": [self.long, self.short]}))
         (self.assets / "result.json").write_text(json.dumps(
-            {"version": 1, "tag": TAG, "job": "example", "complete": True, "items": self.done,
-             "playlists": {"Toy list": "PL1"}, "quota": {"units": 800}}))
+            {"version": 1, "tag": TAG, "job": "example", "complete": self.complete, "items": self.done,
+             "playlists": {"Toy list": "PL1"}, "quota": {"units": 800},
+             **({"live_check": self.previous} if self.previous else {})}))
         self.http = FakeHTTP(self.videos, self.playlists, script, page_size)
         self.ctx = Context(self.root, load_config(self.root), dict(ENV), self.http, now)
         self.summary = self.root / "summary.md"
@@ -155,7 +157,7 @@ def test_a_good_batch_passes_with_two_units(batch):
     assert batch.block["status"] == "passed" and batch.block["attempts"] == 1 and batch.waits == []
     assert batch.block["checked_at"] == "2026-12-01T09:00:00+00:00"
     assert batch.block["items"]["example.en"] == {
-        "video_id": "VIDLONG0001", "status": "passed", "problems": [],
+        "video_id": "VIDLONG0001", "status": "passed", "problems": [], "warnings": [],
         "checks": dict.fromkeys(["found", "schedule", "title", "staged_title", "description", "staged_description",
                                  "thumbnail", "playlist"], "ok")}
     assert [name for name, _ in batch.http.calls] == ["videos", "playlistItems"]
@@ -231,13 +233,60 @@ def test_a_short_description_needs_its_two_lines(batch, label, empty):
     assert batch.block["items"]["example-1.en"]["problems"] == [f"description: lacks the {label} line"]
 
 
-def test_text_that_is_not_the_staged_text_fails(batch):
+def test_other_text_that_keeps_the_rules_is_a_warning(batch):
     batch.videos["VIDLONG0001"]["snippet"]["title"] = "Another good title"
     batch.videos["VIDSHORT001"]["snippet"]["description"] = SHORT.replace("timestamp", "date")
+    assert batch.run() == 0
+    assert batch.block["status"] == "passed" and batch.waits == []
+    assert batch.block["items"]["example.en"]["checks"]["staged_title"] == "warning"
+    assert batch.block["items"]["example-1.en"]["checks"]["staged_description"] == "warning"
+    assert batch.block["matched"] == {"example.en": ["staged_description"], "example-1.en": ["staged_title"]}
+    text = batch.summary.read_text()
+    assert "staged_title (warning)" in text and "Another good title" not in text
+
+
+def test_other_text_that_breaks_the_rules_fails(batch):
+    batch.videos["VIDLONG0001"]["snippet"]["description"] = "Thin."
     assert batch.run() == 1
-    assert batch.failed("example.en") == {"staged_title"}
-    assert batch.failed("example-1.en") == {"staged_description"}
-    assert "Another good title" not in batch.summary.read_text()
+    assert batch.failed("example.en") == {"description", "staged_description"}
+
+
+def test_a_text_that_matched_once_is_not_compared_again(batch):
+    batch.playlists["PL1"].remove("VIDSHORT001")
+    assert batch.run() == 1
+    batch.previous = batch.block
+    batch.videos["VIDLONG0001"]["snippet"]["title"] = "A better title"  # improved while the draft is kept
+    limit = Resp({"error": {"errors": [{"reason": "quotaExceeded"}]}}, 403)
+    assert batch.run(script=[limit]) == lc.LIMIT_EXIT                    # a check that did not get through forgets nothing
+    batch.previous = batch.block
+    batch.playlists["PL1"].append("VIDSHORT001")
+    assert batch.run() == 0
+    got = batch.block["items"]["example.en"]
+    assert got["checks"]["staged_title"] == "ok" and got["warnings"] == []
+    batch.previous = batch.block
+    batch.videos["VIDLONG0001"]["snippet"]["title"] = "Intro"            # the form rules still hold
+    assert batch.run() == 1
+    assert batch.failed("example.en") == {"title"}
+
+
+def test_the_same_failure_as_last_time_is_read_once(batch):
+    batch.playlists["PL1"].remove("VIDSHORT001")
+    assert batch.run() == 1 and batch.waits == [10, 20, 40]
+    batch.previous, batch.waits = batch.block, []
+    assert batch.run() == 1
+    assert batch.waits == [] and batch.block["attempts"] == 1
+    batch.previous = batch.block
+    batch.videos["VIDLONG0001"]["contentDetails"] = {"hasCustomThumbnail": False}  # a new failure may be a lag
+    assert batch.run() == 1
+    assert batch.waits == [10, 20, 40]
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_a_failed_check_leaves_complete_as_the_upload_set_it(batch, complete):
+    batch.complete = complete
+    batch.playlists.clear()
+    assert batch.run() == 1
+    assert batch.result["complete"] is complete and batch.block["status"] == "failed"
 
 
 def test_line_ends_and_unicode_form_do_not_matter(batch):
@@ -368,51 +417,134 @@ def test_pause_calls_nothing(batch):
 
 # ---------------------------------------------------------------- the upload step of the workflow, with stub commands
 
+# The stub draft release is a folder per tag. ``release upload`` takes its outcome from the next word of $UPLOADS:
+# ok, fail (the old asset stays) or lose (--clobber deleted the old asset, then the upload failed); ok when none is left.
 GH = """#!/bin/bash
 echo "gh $*" >> "$CALLS"
+draft="$DRAFTS/$3"
 case "$1 $2" in
-  "release view") echo true ;;
-  "release download") while [ $# -gt 0 ]; do [ "$1" = --dir ] && echo '{}' > "$2/result.json"; shift; done ;;
-  "release upload") exit "$KEEP_RC" ;;
-  "release delete") ;;
+  "release view") case "$*" in *isDraft*) echo true ;; *) ls "$draft" ;; esac ;;
+  "release download") while [ $# -gt 0 ]; do [ "$1" = --dir ] && cp "$draft"/* "$2"; shift; done ;;
+  "release upload")
+    n=$(cat "$DRAFTS/n" 2>/dev/null || echo 1); echo $((n + 1)) > "$DRAFTS/n"
+    outcome=$(echo "$UPLOADS" | cut -s -d ' ' -f "$n")
+    [ "$outcome" = lose ] && rm -f "$draft/result.json"
+    case "$outcome" in ""|ok) cp "$4" "$draft/result.json" ;; *) exit 1 ;; esac ;;
+  "release delete-asset") rm "$draft/$4" ;;
+  "release delete") rm -r "$draft" ;;
   *) exit 1 ;;
 esac
 """
 PYTHON = """#!/bin/bash
 echo "python $*" >> "$CALLS"
-case "$2" in
-  publish.youtube_release) while [ $# -gt 0 ]; do [ "$1" = --github-output ] && echo "complete=$COMPLETE" >> "$2"; shift; done ;;
-  publish.youtube_live_check) exit "$CHECK_RC" ;;
+module="$2"
+while [ $# -gt 0 ]; do
+  case "$1" in --assets) assets="$2" ;; --tag) tag="$2" ;; --github-output) out="$2" ;; esac
+  shift
+done
+case "$module" in
+  publish.youtube_release) echo ids > "$assets/result.json"; echo "complete=$COMPLETE" >> "$out" ;;
+  publish.youtube_live_check)
+    echo live_check >> "$assets/result.json"
+    case " $BAD " in *" $tag "*) exit "$CHECK_RC" ;; esac ;;
 esac
 """
+LOSE_ALL = "lose " * 6
 
 
-@pytest.mark.parametrize("live, complete, check_rc, keep_rc, code, deleted", [
-    ("true", "true", 0, 0, 0, True),
-    ("true", "true", 1, 0, 1, False),     # a failed check is red and keeps the draft (with result.json) for the next one
-    ("true", "true", 3, 0, 0, False),     # no quota for the check: green, the next run checks
-    ("true", "true", 1, 1, 1, True),      # result.json was not kept: a kept draft would be uploaded a second time
-    ("true", "false", 0, 0, 0, False),
-    ("false", "false", 1, 0, 0, False),   # a dry run checks nothing
+class Workflow:
+    """Runs the upload step of youtube-upload.yml in bash with stub gh, python and sleep commands."""
+
+    def __init__(self, root, tags=(TAG,)):
+        self.root, self.tags = root, tags
+        doc = yaml.safe_load((ROOT / ".github" / "workflows" / "youtube-upload.yml").read_text(encoding="utf-8"))
+        self.script = next(s["run"] for s in doc["jobs"]["upload"]["steps"] if s.get("name") == "Upload to YouTube")
+        (root / "bin").mkdir()
+        for name, text in (("gh", GH), ("python", PYTHON), ("sleep", "#!/bin/bash\n")):
+            (root / "bin" / name).write_text(text)
+            (root / "bin" / name).chmod(0o755)
+        for tag in tags:
+            (root / "drafts" / tag).mkdir(parents=True)
+            (root / "drafts" / tag / "manifest.json").write_text("{}")
+        (root / "tags.txt").write_text("".join(f"{tag}\n" for tag in tags))
+
+    def run(self, live="true", complete="true", check_rc=0, bad=TAG, uploads=""):
+        env = {"PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "CALLS": str(self.root / "calls"),
+               "DRAFTS": str(self.root / "drafts"), "RUNNER_TEMP": str(self.root), "LIVE": live, "PUBLISH_AT": "",
+               "GITHUB_REPOSITORY": "example/repo", "GITHUB_STEP_SUMMARY": str(self.root / "summary"),
+               "DEFAULT_BRANCH": "main", "COMPLETE": complete, "CHECK_RC": str(check_rc), "BAD": bad,
+               "UPLOADS": uploads}
+        proc = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.script], env=env,
+                              cwd=self.root, capture_output=True, text=True, timeout=60)
+        self.log, self.out = (self.root / "calls").read_text(), proc.stdout + proc.stderr
+        return proc.returncode
+
+    def draft(self, tag=TAG):
+        """The files on the draft release and their text, or None when it was deleted."""
+        folder = self.root / "drafts" / tag
+        return {p.name: p.read_text() for p in folder.iterdir()} if folder.exists() else None
+
+    def artifact(self, tag=TAG):
+        return (self.root / "results" / tag / "result.json").read_text()
+
+
+CHECKED = {"manifest.json": "{}", "result.json": "ids\nlive_check\n"}
+
+
+@pytest.mark.parametrize("complete, check_rc, code, draft", [
+    ("true", 0, 0, None),
+    ("true", 1, 1, CHECKED),     # a failed check is red and keeps the draft (with result.json) for the next one
+    ("true", 3, 0, CHECKED),     # no quota for the check: green, the next run checks
+    ("false", 0, 0, CHECKED),
 ])
-def test_the_workflow_keeps_the_draft_until_the_check_passes(tmp_path, live, complete, check_rc, keep_rc, code, deleted):
-    doc = yaml.safe_load((ROOT / ".github" / "workflows" / "youtube-upload.yml").read_text(encoding="utf-8"))
-    script = next(s["run"] for s in doc["jobs"]["upload"]["steps"] if s.get("name") == "Upload to YouTube")
-    stubs = tmp_path / "bin"
-    stubs.mkdir()
-    for name, text in (("gh", GH), ("python", PYTHON)):
-        (stubs / name).write_text(text)
-        (stubs / name).chmod(0o755)
-    (tmp_path / "tags.txt").write_text(TAG + "\n")
-    calls = tmp_path / "calls"
-    env = {"PATH": f"{stubs}:{os.environ['PATH']}", "CALLS": str(calls), "RUNNER_TEMP": str(tmp_path), "LIVE": live,
-           "GITHUB_REPOSITORY": "example/repo", "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"), "PUBLISH_AT": "",
-           "DEFAULT_BRANCH": "main", "COMPLETE": complete, "CHECK_RC": str(check_rc), "KEEP_RC": str(keep_rc)}
-    proc = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], env=env, cwd=tmp_path,
-                          capture_output=True, text=True, timeout=60)
-    log = calls.read_text()
-    assert proc.returncode == code, proc.stdout + proc.stderr
-    assert ("release delete" in log) is deleted
-    assert ("youtube_live_check" in log) is (live == "true")
-    if live == "true":
-        assert log.index("youtube_release") < log.index("youtube_live_check") < log.index("release upload")
+def test_the_workflow_keeps_the_draft_until_the_check_passes(tmp_path, complete, check_rc, code, draft):
+    wf = Workflow(tmp_path)
+    assert wf.run(complete=complete, check_rc=check_rc) == code, wf.out
+    assert wf.draft() == draft and wf.artifact() == CHECKED["result.json"]
+    steps = [line.split(" --")[0].split()[2] for line in wf.log.splitlines()
+             if "publish." in line or "release upload" in line]
+    assert steps == ["publish.youtube_release", "upload", "publish.youtube_live_check", "upload"]
+
+
+def test_a_dry_run_checks_and_keeps_nothing(tmp_path):
+    wf = Workflow(tmp_path)
+    assert wf.run(live="false", complete="false", check_rc=1) == 0, wf.out
+    assert "youtube_live_check" not in wf.log and "release upload" not in wf.log
+    assert wf.draft() == {"manifest.json": "{}"}
+
+
+@pytest.mark.parametrize("complete, uploads, code, draft", [
+    # the first upload of result.json fails, the one after the check works
+    ("true", "lose lose lose", 1, CHECKED),
+    # the second one fails twice, then works
+    ("true", "ok lose lose", 1, CHECKED),
+    # the second one fails for good, but the first copy survived: it has the video ids
+    ("true", "ok fail fail fail", 1, {"manifest.json": "{}", "result.json": "ids\n"}),
+    ("false", "ok fail fail fail", 1, {"manifest.json": "{}", "result.json": "ids\n"}),
+    # no copy is left: a complete batch's draft goes, an unfinished one cannot be uploaded any more
+    ("true", "ok lose lose lose", 1, None),
+    ("true", LOSE_ALL, 1, None),
+    ("false", "ok lose lose lose", 1, {}),
+    ("false", LOSE_ALL, 1, {}),
+])
+def test_a_lost_result_never_leaves_a_draft_that_uploads_twice(tmp_path, complete, uploads, code, draft):
+    wf = Workflow(tmp_path)
+    assert wf.run(complete=complete, check_rc=1, uploads=uploads) == code, wf.out
+    assert wf.draft() == draft and wf.artifact() == CHECKED["result.json"]
+
+
+def test_a_stale_result_of_an_earlier_run_does_not_count_as_kept(tmp_path):
+    wf = Workflow(tmp_path)
+    (tmp_path / "drafts" / TAG / "result.json").write_text("old ids")
+    assert wf.run(complete="false", uploads="fail " * 6) == 1, wf.out
+    assert wf.draft() == {"result.json": "old ids"}  # no manifest.json: neither the queue nor a tag run uploads it
+
+
+def test_a_failed_check_does_not_stop_the_next_batch(tmp_path):
+    wf = Workflow(tmp_path, ("yt-first-en", "yt-second-en"))
+    assert wf.run(check_rc=1, bad="yt-first-en") == 1, wf.out
+    assert [line.split()[2] for line in wf.log.splitlines() if "--tag yt-second-en" in line] == [
+        "publish.youtube_release", "publish.youtube_live_check"]
+    assert wf.draft("yt-first-en") == CHECKED and wf.draft("yt-second-en") is None
+    assert wf.artifact("yt-second-en") == CHECKED["result.json"]
+    assert "live check of yt-first-en failed" in wf.out and "live check of yt-second-en" not in wf.out
