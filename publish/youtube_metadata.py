@@ -75,7 +75,6 @@ UPDATE_UNITS = 50               # videos.update, playlists.update (verify)
 DELETE_UNITS = 50               # playlistItems.delete (verify)
 LIST_BATCH = 50                 # ids per videos.list call
 DEFAULT_MAX_UNITS = 5_000       # per run: leaves room for the upload queue in the same day
-AI_LABEL = "made with ai"
 QUOTA_KEYS = ("videos_list", "videos_update", "playlists_list", "playlists_update", "playlist_items_list",
               "playlist_items_insert", "playlist_items_delete", "units")
 VIDEO_FIELDS = {"type", "id", "kind", "job", "title", "description", "playlist_add", "playlist_remove"}
@@ -374,10 +373,6 @@ def run(ctx: Context, assets: Path, tag: str, max_units: int = DEFAULT_MAX_UNITS
     est = estimate(items, result)
     ctx.say(f"{'LIVE' if ctx.live else 'DRY RUN'}: {len(items)} entr{'y' if len(items) == 1 else 'ies'} from release "
             f"{tag}" + (f", at most {max_units:,} units in this run" if ctx.live else ""))
-    unlabelled = sum(1 for it in items if it["type"] == "video" and AI_LABEL not in it["description"].lower())
-    if unlabelled:
-        ctx.say(f"  NOTE {unlabelled} video description(s) do not say \"made with AI\" (lab-to-prod rule for videos "
-                "made with AI tools); the status flag containsSyntheticMedia is not changed by this run")
 
     if not ctx.live:
         for it in items:

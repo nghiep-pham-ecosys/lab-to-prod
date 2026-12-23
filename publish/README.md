@@ -37,11 +37,14 @@ that without the author's go-ahead for that channel.
 
 Long videos (10-20 minutes) and their Shorts do not live in this repository. `motion-studio stage-upload` checks
 that the video passed its quality gate, builds the metadata (title, description with chapter timestamps, tags,
-language, publish time, `synthetic_media: true`) and stages the mp4s, their SRTs and `manifest.json` as assets of a
+language, publish time, optional `synthetic_media`) and stages the mp4s, their SRTs and `manifest.json` as assets of a
 **draft** release here. Draft releases are visible only to people with push access, so nothing is public yet.
-`publish.youtube_release` refuses an item whose `synthetic_media` is not `true`: YouTube's altered or synthetic
-content setting is how these videos disclose their AI voices and images, so the description needs no "made with AI"
-text (decided 2026-12-11).
+Videos carry no AI label: no "made with AI" text in the description, title or video (decided 2026-12-23). YouTube
+does not ask creators to disclose their own cloned voice or clearly unrealistic animation (YouTube Help answer
+14328491, "Disclosing use of GenAI content", read 2026-12-23). `publish.youtube_release` passes `synthetic_media`
+through as YouTube's altered or synthetic content flag (`containsSyntheticMedia`), defaults it to `false` and
+refuses a value that is not `true` or `false`. AI-generated music still must be disclosed: such a video sets
+`synthetic_media: true`.
 
 Staging is the author's approval of a batch. The `youtube-upload` workflow (`.github/workflows/youtube-upload.yml`)
 drains the queue every day at 08:07 UTC (00:07 or 01:07 Pacific, after YouTube's daily reset at midnight Pacific

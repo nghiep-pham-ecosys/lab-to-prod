@@ -143,7 +143,7 @@ def item(key, kind="video", publish_at="2026-12-01T19:00:00+07:00", captions=Tru
     return {"key": key, "kind": kind, "path": ("shorts/" if kind == "short" else "") + f"{name}.mp4",
             "video": f"{name}.mp4", "captions": f"{name}.srt" if captions else None,
             "title": f"Title of {name}", "description": f"About {name}.",
-            "tags": ["rag", "toy example"], "language": "en", "publish_at": publish_at, "synthetic_media": True, **extra}
+            "tags": ["rag", "toy example"], "language": "en", "publish_at": publish_at, **extra}
 
 
 @pytest.fixture
@@ -192,7 +192,7 @@ def test_live_uploads_private_with_publish_at_captions_and_logs_quota(repo):
     assert [b["status"]["privacyStatus"] for b in bodies] == ["private", "private"]
     assert [b["status"]["publishAt"] for b in bodies] == ["2026-12-01T12:00:00.000Z", "2026-12-02T12:00:00.000Z"]
     assert bodies[0]["snippet"]["defaultLanguage"] == "en" and bodies[0]["snippet"]["categoryId"] == "28"
-    assert bodies[0]["status"]["containsSyntheticMedia"] is True
+    assert bodies[0]["status"]["containsSyntheticMedia"] is False
     assert bodies[0]["snippet"]["tags"] == ["rag", "toy example"]
     assert sum("/captions" in u for u in ctx.http.urls()) == 2
     assert sum("oauth2" in u for u in ctx.http.urls()) == 1
@@ -237,6 +237,15 @@ def test_refused_captions_keep_the_video_and_count_the_quota(repo):
     assert any("WARN example.en: captions were refused" in line for line in ctx.log)
 
 
+@pytest.mark.parametrize("extra, flag", [({}, False), ({"synthetic_media": False}, False),
+                                         ({"synthetic_media": True}, True)])
+def test_synthetic_media_is_optional_and_passed_through(repo, extra, flag):
+    assets = stage(repo, [item("example.en", **extra)])
+    ctx = ctx_for(repo)
+    assert yr.run(ctx, assets, TAG) == 0
+    assert [b["status"]["containsSyntheticMedia"] for b in ctx.http.bodies()] == [flag]
+
+
 def test_past_publish_time_is_refused_and_publish_at_moves_the_batch(repo):
     assets = stage(repo, batch())
     late = ctx_for(repo, now=dt.datetime(2026, 12, 1, 20, 0, tzinfo=TZ))
@@ -253,9 +262,9 @@ def test_past_publish_time_is_refused_and_publish_at_moves_the_batch(repo):
     ({"title": "x" * 101}, "title must be"),
     ({"title": "a <b>"}, "title must be"),
     ({"description": "x" * 5001}, "description must be"),
-    ({"synthetic_media": False}, "synthetic_media must be true (got false)"),
-    ({"synthetic_media": None}, "synthetic_media must be true (got null)"),
-    ({"synthetic_media": "yes"}, "synthetic_media must be true"),
+    ({"synthetic_media": None}, "synthetic_media must be true or false when present (got null)"),
+    ({"synthetic_media": "yes"}, "synthetic_media must be true or false when present (got \"yes\")"),
+    ({"synthetic_media": 1}, "synthetic_media must be true or false when present (got 1)"),
     ({"publish_at": "2026-12-01T19:00:00"}, "no UTC offset"),
     ({"video": "../x.mp4"}, "video must be"),
     ({"captions": "missing.srt"}, "missing.srt is not among the release assets"),
