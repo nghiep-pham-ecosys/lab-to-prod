@@ -56,9 +56,8 @@ from a chemist turned AI engineer.* All published text is in English.
 - Climate, simulation and physical AI posts need 1 or 2 source links (paper or report) in
   `sources`. Check every number against the source before writing it.
 - Code samples must run. Run them and keep the script next to the post or in `sim/`.
-- Images and videos need alt text and subtitles. Images made with AI tools are labelled "made with AI" on X.
-  Videos carry no AI label anywhere: no "made with AI" text, chip or spoken line, on YouTube or in a video post
-  (decided 2026-12-23). YouTube does not ask creators to disclose their own cloned voice or clearly unrealistic
+- Images and videos need alt text and subtitles. Images and videos carry no AI label anywhere: no "made with AI"
+  text, chip or spoken line, on X, YouTube or any post (decided 2026-12-23). YouTube does not ask creators to disclose their own cloned voice or clearly unrealistic
   animation ("Disclosing use of GenAI content", https://support.google.com/youtube/answer/14328491, read
   2026-12-23). The upload manifest's `synthetic_media` is optional and defaults to false
   (`publish/youtube_release.py`). AI-generated music still must be disclosed: a video with it sets
