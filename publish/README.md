@@ -131,13 +131,12 @@ token already has (`youtube.force-ssl`). For every uploaded item it checks:
 | `schedule` | before the publish time: not private, or another `publishAt`; after it (15 minutes of grace): not public |
 | `title` | a Short's title has no `#Shorts` at its end, or is a chapter name of the batch's long video or a word such as "Intro"; a long video's title is such a word or has `#Shorts` |
 | `description` | a long video lacks a part of the channel template (hook, In this video, Tiếng Việt, Chapters from 0:00, Links or Sources, Credits, Playlist); a Short lacks its `Full video:` or `Tiếng Việt:` line |
-| `staged_title`, `staged_description` | the live text is not the staged text and breaks the rule above. A different text that keeps the rule is a `warning`: shown, not failed |
+| `staged_title`, `staged_description` | the live text is not the staged text and breaks the rule above. A different text that keeps the rule is a `warning`: shown, not failed. The text staged for another item of the batch always fails (swapped items) |
 | `playlist` | the video is not in the playlist it was added to |
 | `thumbnail` | a long video staged with a thumbnail has no custom one (`contentDetails.hasCustomThumbnail`) and no upload try is left |
 
-- Titles and descriptions may be improved on YouTube while the draft is kept: a text that matched the staged one in any
-  check (`matched`) is not compared with it again; only the form rules still apply. When the staged text itself breaks
-  a rule it is never compared, so the corrected text on YouTube passes.
+- Titles and descriptions may be improved on YouTube while the draft is kept: a changed text that keeps the rules is only
+  a warning. When the staged text itself breaks a rule, the corrected text on YouTube passes without one.
 - The publish time is the one the upload sent (`publish_at` in `result.json`), so a batch moved with `publish_at` passes.
 - What a daily limit left for the next run, and a thumbnail with tries left, is `waiting`: not a failure.
 - YouTube may lag right after an insert, so a failed read is repeated after 10, 20 and 40 s. When the check before it already
@@ -151,9 +150,13 @@ token already has (`youtube.force-ssl`). For every uploaded item it checks:
 - `result.json` goes to the draft twice: right after the upload, so the video ids are safe, and after the check. Each
   upload has three tries, because `gh release upload --clobber` deletes the old asset first. When no copy with the
   video ids is left on the draft, the run is red and the draft is made safe against a second upload: a complete batch's
-  draft is deleted, and an unfinished one loses its `manifest.json`, so nothing picks it up. To repair that one, put
-  `result.json` (from the run's artifact) and then `manifest.json` (the `manifest` in motion-studio's
-  `<job>.<lang>.staged.json`) back on the draft.
+  draft is deleted, and an unfinished one loses its `manifest.json`, so nothing picks it up.
+- **Repair of a draft without `manifest.json`.** Do not stage this batch again: a new draft has no video ids, so every
+  video would go up twice. Put two files back with `gh release upload <tag> <file>`, in this order:
+  1. `result.json` from the run's artifact (in a queue run's artifact it is `<tag>/result.json`). Add `--clobber`, since
+     an older copy may still be on the draft.
+  2. The `manifest` object of motion-studio's `<job>.<lang>.staged.json`, saved as a file named exactly `manifest.json`.
+     The next run then continues the batch.
 - When the quota is used up before the check, it is `not_checked`: the run stays green, the draft stays and the next
   run checks. Exit codes: 0 passed or waiting, 1 failed (or the calls failed), 3 left for the next run.
 
@@ -166,15 +169,14 @@ artifact. `motion-studio finish-upload` can copy the block as it is:
   "items": {
     "rag.en": {"video_id": "<id>", "status": "failed",
                "checks": {"found": "ok", "schedule": "ok", "playlist": "failed"},
-               "problems": ["playlist: the video is not in its playlist"], "warnings": []}},
-  "matched": {"rag.en": ["staged_description", "staged_title"]}}
+               "problems": ["playlist: the video is not in its playlist"], "warnings": []}}}
 ```
 
 The check never changes the top-level `complete` of `result.json`. The two fields together say what happened:
 
 | `complete` | `live_check.status` | Meaning |
 | --- | --- | --- |
-| `true` | `passed` | every item is uploaded and as staged |
+| `true` | `passed` | every item is uploaded and as staged, or changed with a warning (`live_check.items.<key>.warnings`) |
 | `true` | `failed` | every item is uploaded, but at least one is not right on YouTube (`live_check.items.<key>.problems`) |
 | `true` | `waiting` or `not_checked`, or no `live_check` | every item is uploaded; a thumbnail or the check itself waits |
 | `false` | any | the upload is not finished: an item, its captions or its playlist step failed or waits for the next run |

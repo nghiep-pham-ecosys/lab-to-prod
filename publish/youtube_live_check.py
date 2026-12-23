@@ -19,8 +19,8 @@ Checks per uploaded item (names as in the log and in result.json):
 - ``description``: a long video has the parts of the channel template (``long_parts``); a Short has a "Full video:"
   and a "Tiếng Việt:" line.
 - ``staged_title``, ``staged_description``: the live text is the staged text. A difference is a ``warning`` when the
-  live text keeps the rule above (it was improved on YouTube), else failed. A text that matched once is not compared again
-  (``matched`` in the block keeps that), so it stays ok. Left out when the staged text itself breaks the rule.
+  live text keeps the rule above (it was improved on YouTube), else failed. The staged text of another
+  item of the batch always fails (two items were swapped). Otherwise left out when the staged text itself breaks the rule.
 - ``playlist``: the video is in the playlist it was added to.
 - ``thumbnail``: a long video staged with a thumbnail has a custom one: ``contentDetails.hasCustomThumbnail``.
 
@@ -43,8 +43,7 @@ The block in result.json (``motion-studio finish-upload`` may copy it as it is):
     "live_check": {"version": 1, "status": "failed", "checked_at": "2026-12-24T08:20:00+00:00", "attempts": 4,
                    "items": {"rag.en": {"video_id": "...", "status": "failed",
                                         "checks": {"found": "ok", "schedule": "failed", "playlist": "ok", ...},
-                                        "problems": ["schedule: ..."], "warnings": []}},
-                   "matched": {"rag.en": ["staged_description", "staged_title"]}}
+                                        "problems": ["schedule: ..."], "warnings": []}}}
 
 ``status``: passed, failed, waiting (nothing failed, some item or step is not done yet) or not_checked (the calls did
 not get through; ``error`` says why). An item has passed, failed or waiting; a check has ok, warning, failed, waiting or unknown.
@@ -71,7 +70,6 @@ LIST_BATCH = 50                             # ids per videos.list call, items pe
 MAX_PAGES = 100                             # 5,000 items: more than a YouTube playlist holds (verify)
 RETRY_WAITS = (10, 20, 40)                  # seconds before the 2nd, 3rd and 4th read
 PUBLISH_GRACE = dt.timedelta(minutes=15)    # how late YouTube may make a scheduled video public
-STAGED = ("staged_title", "staged_description")
 HEADINGS = ("In this video", "Tiếng Việt", "Chapters", "Links", "Sources", "Credits")
 GENERIC_TITLES = ("intro", "introduction", "recap", "outro", "summary", "welcome")  # as motion-studio ytcopy
 SHORTS_TAG_RE = re.compile(r"\s*#shorts\s*$", re.I)
@@ -178,9 +176,9 @@ def schedule_problem(status: dict, when: dt.datetime, now: dt.datetime) -> str |
 
 
 def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[str]], chapters: set[str],
-               now: dt.datetime, matched: set[str]) -> dict:
+               now: dt.datetime, batch: list[dict]) -> dict:
     """Compare one uploaded item with what YouTube returned for it (``live``: the video resource, None if missing).
-    ``matched`` names the staged texts that an earlier read found on YouTube."""
+    ``batch`` is every item of the manifest: the live text must not be the one staged for another of them."""
     checks: dict[str, str] = {}
     problems: list[str] = []
     warnings: list[str] = []
@@ -190,9 +188,14 @@ def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[s
         if problem:
             problems.append(f"{name}: {problem}")
 
-    def compare(field: str, text: str) -> None:
-        name = f"staged_{field}"
-        if name in matched or clean(text) == clean(it[field]):
+    def compare(field: str, text: str, staged_ok: bool) -> None:
+        name, same = f"staged_{field}", clean(text) == clean(it[field])
+        other = None if same else next((o["key"] for o in batch if clean(text) == clean(o[field])), None)
+        if other:
+            note(name, f"is the {field} staged for {other}")
+        elif not staged_ok:
+            return
+        elif same:
             checks[name] = "ok"
         elif checks[field] == "ok":
             checks[name] = "warning"
@@ -207,11 +210,9 @@ def check_item(it: dict, done: dict, live: dict | None, members: dict[str, set[s
         note("schedule", schedule_problem(live.get("status") or {},
                                           parse_time(done.get("publish_at") or it["publish_at"], it["key"]), now))
         note("title", title_problem(it["kind"], title, chapters))
-        if not title_problem(it["kind"], it["title"], chapters):
-            compare("title", title)
+        compare("title", title, not title_problem(it["kind"], it["title"], chapters))
         note("description", description_problem(it, title, description))
-        if not description_problem(it, it["title"], it["description"]):
-            compare("description", description)
+        compare("description", description, not description_problem(it, it["title"], it["description"]))
         if it.get("thumbnail"):
             custom = (live.get("contentDetails") or {}).get("hasCustomThumbnail")
             was_set = (done.get("thumbnail") or {}).get("set") is True
@@ -270,8 +271,8 @@ def read_members(ctx: Context, playlist_id: str, wanted: set[str], result: dict,
 
 
 def read_back(ctx: Context, items: list[dict], result: dict, chapters: set[str], auth: dict,
-              now: dt.datetime, matched: dict[str, set[str]]) -> dict[str, dict]:
-    """One read of the uploaded ``items`` and the outcome of each, by key."""
+              now: dt.datetime, batch: list[dict]) -> dict[str, dict]:
+    """One read of the uploaded ``items`` of the ``batch`` and the outcome of each, by key."""
     videos = read_videos(ctx, [result["items"][it["key"]]["video_id"] for it in items], result, auth)
     wanted: dict[str, set[str]] = {}
     for it in items:
@@ -282,8 +283,7 @@ def read_back(ctx: Context, items: list[dict], result: dict, chapters: set[str],
     out = {}
     for it in items:
         done = result["items"][it["key"]]
-        out[it["key"]] = check_item(it, done, videos.get(done["video_id"]), members, chapters, now,
-                                    matched.get(it["key"], set()))
+        out[it["key"]] = check_item(it, done, videos.get(done["video_id"]), members, chapters, now, batch)
     return out
 
 
@@ -342,7 +342,6 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
     ctx.say(f"LIVE CHECK: {len(up)} of {len(items)} item(s) of {tag} are uploaded")
     before = result.get("live_check") or {}
     known = failures(before.get("items") or {})
-    matched = {key: set(names) for key, names in (before.get("matched") or {}).items()}
     outcomes: dict[str, dict] = {}
     chapters, auth, error, limited, attempts = batch_chapters(items), None, None, False, 0
     for pause in (0, *RETRY_WAITS) if up else ():
@@ -352,10 +351,8 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
         attempts += 1
         try:
             auth = auth or {"Authorization": f"Bearer {access_token(ctx)}"}
-            outcomes = read_back(ctx, up, result, chapters, auth, clock(), matched)
+            outcomes = read_back(ctx, up, result, chapters, auth, clock(), items)
             error = None
-            for key, got in outcomes.items():
-                matched.setdefault(key, set()).update(n for n in STAGED if got["checks"].get(n) == "ok")
         except DailyLimit as exc:
             error, limited = str(exc)[:200], True
             break
@@ -370,7 +367,7 @@ def run(ctx: Context, assets: Path, tag: str, summary: Path | None = None, wait=
         "waiting" if "waiting" in states or len(up) < len(items) else "passed"
     block = {"version": VERSION, "status": status,
              "checked_at": clock().astimezone(dt.timezone.utc).isoformat(timespec="seconds"), "attempts": attempts,
-             "items": outcomes, "matched": {key: sorted(names) for key, names in matched.items() if names}}
+             "items": outcomes}
     if error:
         block["error"] = error
     result["live_check"] = block

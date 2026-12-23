@@ -118,6 +118,7 @@ class Batch:
             "VIDSHORT001": self.live(self.short, "2026-12-02T12:00:00Z", {})}
         self.playlists = {"PL1": ["OTHERVIDEO1", "VIDLONG0001", "VIDSHORT001"]}
         self.waits = []
+        self.more = []  # further items of the manifest
         self.complete, self.previous = True, None  # result.json as the upload and an earlier check left it
 
     @staticmethod
@@ -126,11 +127,11 @@ class Batch:
                 "status": {"privacyStatus": "private", "publishAt": publish_at}, "contentDetails": details}
 
     def run(self, now=NOW, script=(), page_size=50, wait=None):
-        for it in (self.long, self.short):
+        for it in (self.long, self.short, *self.more):
             (self.assets / it["video"]).write_bytes(b"\x00")
         (self.assets / "example.en.thumb.png").write_bytes(b"\x89PNG\r\n\x1a\n")
         (self.assets / "manifest.json").write_text(json.dumps(
-            {"version": 1, "tag": TAG, "job": "example", "items": [self.long, self.short]}))
+            {"version": 1, "tag": TAG, "job": "example", "items": [self.long, self.short, *self.more]}))
         (self.assets / "result.json").write_text(json.dumps(
             {"version": 1, "tag": TAG, "job": "example", "complete": self.complete, "items": self.done,
              "playlists": {"Toy list": "PL1"}, "quota": {"units": 800},
@@ -240,7 +241,6 @@ def test_other_text_that_keeps_the_rules_is_a_warning(batch):
     assert batch.block["status"] == "passed" and batch.waits == []
     assert batch.block["items"]["example.en"]["checks"]["staged_title"] == "warning"
     assert batch.block["items"]["example-1.en"]["checks"]["staged_description"] == "warning"
-    assert batch.block["matched"] == {"example.en": ["staged_description"], "example-1.en": ["staged_title"]}
     text = batch.summary.read_text()
     assert "staged_title (warning)" in text and "Another good title" not in text
 
@@ -251,22 +251,26 @@ def test_other_text_that_breaks_the_rules_fails(batch):
     assert batch.failed("example.en") == {"description", "staged_description"}
 
 
-def test_a_text_that_matched_once_is_not_compared_again(batch):
-    batch.playlists["PL1"].remove("VIDSHORT001")
+@pytest.mark.parametrize("staged", ["Why 9 of 10 lookups missed #Shorts", "Recap #Shorts"])  # "Recap" breaks a rule
+def test_the_text_of_another_item_fails_although_it_keeps_the_rules(batch, staged):
+    other = dict(batch.short, key="example-2.en", path="shorts/example-2.en.mp4", video="example-2.en.mp4",
+                 title="The two-line fix #Shorts", description=SHORT.replace("timestamp", "date"))
+    batch.more = [other]
+    batch.short["title"] = staged
+    batch.done["example-2.en"] = {**batch.done["example-1.en"], "video_id": "VIDSHORT002"}
+    batch.playlists["PL1"].append("VIDSHORT002")
+    one = batch.videos["VIDSHORT001"]
+    batch.videos["VIDSHORT002"] = {**one, "snippet": {"title": staged, "description": batch.short["description"]}}
+    one["snippet"] = {"title": other["title"], "description": other["description"]}
     assert batch.run() == 1
-    batch.previous = batch.block
-    batch.videos["VIDLONG0001"]["snippet"]["title"] = "A better title"  # improved while the draft is kept
-    limit = Resp({"error": {"errors": [{"reason": "quotaExceeded"}]}}, 403)
-    assert batch.run(script=[limit]) == lc.LIMIT_EXIT                    # a check that did not get through forgets nothing
-    batch.previous = batch.block
-    batch.playlists["PL1"].append("VIDSHORT001")
+    assert batch.failed("example-1.en") == {"staged_title", "staged_description"}
+    assert batch.failed("example-2.en") >= {"staged_title", "staged_description"}
+    assert "staged_title: is the title staged for example-2.en" in batch.block["items"]["example-1.en"]["problems"]
+
+
+def test_items_staged_with_one_text_are_not_swapped(batch):
+    batch.more = [dict(batch.short, key="example-2.en", path="shorts/example-2.en.mp4", video="example-2.en.mp4")]
     assert batch.run() == 0
-    got = batch.block["items"]["example.en"]
-    assert got["checks"]["staged_title"] == "ok" and got["warnings"] == []
-    batch.previous = batch.block
-    batch.videos["VIDLONG0001"]["snippet"]["title"] = "Intro"            # the form rules still hold
-    assert batch.run() == 1
-    assert batch.failed("example.en") == {"title"}
 
 
 def test_the_same_failure_as_last_time_is_read_once(batch):
@@ -443,7 +447,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$module" in
-  publish.youtube_release) echo ids > "$assets/result.json"; echo "complete=$COMPLETE" >> "$out" ;;
+  publish.youtube_release) echo ids > "$assets/result.json"; echo "complete=$COMPLETE" >> "$out"
+    case " $LIMITED " in *" $tag "*) echo limit=true >> "$out"; exit 3 ;; esac ;;
   publish.youtube_live_check)
     echo live_check >> "$assets/result.json"
     case " $BAD " in *" $tag "*) exit "$CHECK_RC" ;; esac ;;
@@ -458,7 +463,7 @@ class Workflow:
     def __init__(self, root, tags=(TAG,)):
         self.root, self.tags = root, tags
         doc = yaml.safe_load((ROOT / ".github" / "workflows" / "youtube-upload.yml").read_text(encoding="utf-8"))
-        self.script = next(s["run"] for s in doc["jobs"]["upload"]["steps"] if s.get("name") == "Upload to YouTube")
+        self.steps = {s["name"]: s["run"] for s in doc["jobs"]["upload"]["steps"] if "name" in s and "run" in s}
         (root / "bin").mkdir()
         for name, text in (("gh", GH), ("python", PYTHON), ("sleep", "#!/bin/bash\n")):
             (root / "bin" / name).write_text(text)
@@ -468,13 +473,14 @@ class Workflow:
             (root / "drafts" / tag / "manifest.json").write_text("{}")
         (root / "tags.txt").write_text("".join(f"{tag}\n" for tag in tags))
 
-    def run(self, live="true", complete="true", check_rc=0, bad=TAG, uploads=""):
+    def run(self, live="true", complete="true", check_rc=0, bad=TAG, uploads="", limited="",
+            step="Upload to YouTube"):
         env = {"PATH": f"{self.root / 'bin'}:{os.environ['PATH']}", "CALLS": str(self.root / "calls"),
                "DRAFTS": str(self.root / "drafts"), "RUNNER_TEMP": str(self.root), "LIVE": live, "PUBLISH_AT": "",
                "GITHUB_REPOSITORY": "example/repo", "GITHUB_STEP_SUMMARY": str(self.root / "summary"),
                "DEFAULT_BRANCH": "main", "COMPLETE": complete, "CHECK_RC": str(check_rc), "BAD": bad,
-               "UPLOADS": uploads}
-        proc = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.script], env=env,
+               "UPLOADS": uploads, "LIMITED": limited}
+        proc = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", self.steps[step]], env=env,
                               cwd=self.root, capture_output=True, text=True, timeout=60)
         self.log, self.out = (self.root / "calls").read_text(), proc.stdout + proc.stderr
         return proc.returncode
@@ -548,3 +554,30 @@ def test_a_failed_check_does_not_stop_the_next_batch(tmp_path):
     assert wf.draft("yt-first-en") == CHECKED and wf.draft("yt-second-en") is None
     assert wf.artifact("yt-second-en") == CHECKED["result.json"]
     assert "live check of yt-first-en failed" in wf.out and "live check of yt-second-en" not in wf.out
+
+
+@pytest.mark.parametrize("uploads, waiting", [
+    ("", "2 batch(es) wait for the next run, oldest first: yt-first-en yt-second-en"),
+    (LOSE_ALL, "1 batch(es) wait for the next run, oldest first: yt-second-en"),  # the first one waits for a repair
+])
+def test_the_daily_limit_stops_the_queue_and_lists_only_what_the_next_run_continues(tmp_path, uploads, waiting):
+    wf = Workflow(tmp_path, ("yt-first-en", "yt-second-en"))
+    assert wf.run(complete="false", uploads=uploads, limited="yt-first-en") == (1 if uploads else 0), wf.out
+    assert "--tag yt-second-en" not in wf.log
+    assert waiting in (tmp_path / "summary").read_text()
+    assert ("Do not stage this batch again" in wf.out) is bool(uploads)
+    assert ("manifest.json" in wf.draft("yt-first-en")) is not bool(uploads)
+
+
+@pytest.mark.parametrize("uploads, code, draft", [
+    ("lose lose ok", 0, {"manifest.json": "{}", "result.json": "ids\n"}),
+    ("lose lose lose", 1, {}),
+])
+def test_a_batch_cut_short_keeps_its_ids_or_leaves_the_queue(tmp_path, uploads, code, draft):
+    wf = Workflow(tmp_path)
+    (tmp_path / "current").write_text(TAG + "\n")
+    (tmp_path / "batch").mkdir()
+    (tmp_path / "batch" / "result.json").write_text("ids\n")
+    assert wf.run(uploads=uploads, step="Keep result.json of a batch cut short") == code, wf.out
+    assert wf.draft() == draft and wf.artifact() == "ids\n"
+    assert ("Do not stage this batch again" in wf.out) is bool(code)

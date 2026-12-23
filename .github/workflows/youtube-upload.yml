@@ -127,7 +127,8 @@ jobs:
           mapfile -t tags < "$RUNNER_TEMP/tags.txt"
           mkdir -p "$RUNNER_TEMP/results"
           failed=0
-          left=()
+          stop=false  # a daily limit is used up: the batches after this one wait
+          left=()     # the batches that the next run continues
           retry() {  # three tries
             local try
             for try in 1 2 3; do
@@ -147,7 +148,7 @@ jobs:
           }
           for tag in "${tags[@]}"; do
             [ -n "$tag" ] || continue
-            if [ "${#left[@]}" -gt 0 ]; then left+=("$tag"); continue; fi
+            if [ "$stop" = "true" ]; then left+=("$tag"); continue; fi
             # PAUSE merged on main after the checkout stops the queue before the next batch.
             if gh api "repos/$GITHUB_REPOSITORY/contents/PAUSE?ref=$DEFAULT_BRANCH" --silent 2>/dev/null; then
               echo "PAUSE file on $DEFAULT_BRANCH: stopping before $tag" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -210,24 +211,28 @@ jobs:
               retry env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
                 gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY" || {
                   failed=1
-                  if [ "$kept" = "false" ]; then echo "::error::delete the draft $tag before the next run, or its videos go up twice"; fi
+                  if [ "$kept" = "false" ]; then echo "::error::result.json of $tag could not be kept and its draft is still there: delete the draft before the next run and do not stage this batch again, or its videos go up twice"; fi
                 }
             elif [ "$kept" = "false" ]; then
               failed=1
               if retry env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
                   gh release delete-asset "$tag" manifest.json --yes --repo "$GITHUB_REPOSITORY"; then
-                echo "::error::result.json of $tag could not be kept; manifest.json was taken off the draft, so it waits for a repair (publish/README.md, Live check)"
+                echo "::error::result.json of $tag could not be kept; manifest.json was taken off the draft, so no run picks it up. Do not stage this batch again, or its videos go up twice; repair the draft (publish/README.md, Live check)"
               else
-                echo "::error::result.json of $tag could not be kept and the draft is still in the queue: delete it before the next run, or its videos go up twice"
+                echo "::error::result.json of $tag could not be kept and the draft is still in the queue: take manifest.json off it before the next run and do not stage this batch again, or its videos go up twice; then repair it (publish/README.md, Live check)"
               fi
             fi
             if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then failed=1; fi  # 3: stopped at a daily limit, not a failure
-            if grep -qx 'limit=true' "$RUNNER_TEMP/out" 2>/dev/null; then left+=("$tag"); fi
+            if grep -qx 'limit=true' "$RUNNER_TEMP/out" 2>/dev/null; then
+              stop=true
+              # without its video ids the batch waits for a repair, not for the next run
+              if [ "$kept" = "true" ]; then left+=("$tag"); fi
+            fi
             rm -rf "$batch"
             echo "::endgroup::"
           done
-          if [ "${#left[@]}" -gt 0 ]; then
-            msg="Daily upload limit reached. ${#left[@]} batch(es) wait for the next run, oldest first: ${left[*]}"
+          if [ "$stop" = "true" ]; then
+            msg="Daily upload limit reached. ${#left[@]} batch(es) wait for the next run, oldest first: ${left[*]:-none}"
             echo "::notice::$msg"
             printf '\n%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -242,7 +247,23 @@ jobs:
             tag="$(cat "$RUNNER_TEMP/current")"
             mkdir -p "$RUNNER_TEMP/results/$tag"
             cp "$RUNNER_TEMP/batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
-            gh release upload "$tag" "$RUNNER_TEMP/batch/result.json" --clobber --repo "$GITHUB_REPOSITORY"
+            retry() {  # three tries, as in the upload step
+              local try
+              for try in 1 2 3; do
+                if "$@"; then return 0; fi
+                if [ "$try" -lt 3 ]; then sleep $((try * 10)); fi
+              done
+              return 1
+            }
+            if ! retry gh release upload "$tag" "$RUNNER_TEMP/batch/result.json" --clobber --repo "$GITHUB_REPOSITORY"; then
+              # without the video ids the next run would upload the batch a second time
+              if retry gh release delete-asset "$tag" manifest.json --yes --repo "$GITHUB_REPOSITORY"; then
+                echo "::error::result.json of $tag could not be kept; manifest.json was taken off the draft, so no run picks it up. Do not stage this batch again, or its videos go up twice; repair the draft (publish/README.md, Live check)"
+              else
+                echo "::error::result.json of $tag could not be kept and the draft is still in the queue: take manifest.json off it before the next run and do not stage this batch again, or its videos go up twice; then repair it (publish/README.md, Live check)"
+              fi
+              exit 1
+            fi
           fi
 
       - name: Save the video ids
