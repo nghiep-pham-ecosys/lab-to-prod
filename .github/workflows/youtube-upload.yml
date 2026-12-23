@@ -18,12 +18,15 @@ name: youtube-upload
 #   gh workflow run youtube-upload.yml -f live=true                drain the queue now
 # publish_at moves the whole batch (its earliest item goes public then, the spacing stays); it needs a tag.
 # result.json is kept on the draft release after every batch, so a re-run skips what is already up. The draft release
-# is deleted only when every item is uploaded and no refused thumbnail is left to try again. The video ids go to the job summary and to the artifact
+# is deleted only when every item is uploaded, no refused thumbnail is left to try again and the live check passed.
+# After each batch publish/youtube_live_check.py reads its items back from YouTube (read-only, about 1 unit per 50
+# items) and turns the run red when one is not what was staged; the kept draft makes the next run check again, and
+# uploads nothing twice. The video ids and the check go to the job summary and to the artifact
 # youtube-upload-<tag> (one batch: result.json) or youtube-upload-queue (<tag>/result.json per batch);
 # `motion-studio finish-upload` reads the first.
 # Items with a playlist block in manifest.json are added to that playlist (found by title, created when missing).
 # An item with a thumbnail gets it after its upload; a refused one is reported, tried again by the next runs (3 tries in
-# all) and never turns the run red.
+# all) and does not turn the run red; after the last try the live check does, until it is set in Studio.
 # A file named PAUSE at the repository root stops the run before any upload; the queue checks main again before
 # every batch.
 run-name: youtube upload ${{ (github.event_name == 'schedule' || inputs.live) && 'live' || 'dry run' }} ${{ inputs.tag || 'queue' }}
@@ -157,14 +160,26 @@ jobs:
             printf '%s\n' "$tag" > "$RUNNER_TEMP/current"  # the last step keeps result.json if the job is cut short
             rc=0
             env -u GH_TOKEN python -m publish.youtube_release "${args[@]}" || rc=$?
+            check_rc=0
+            result_kept=true
             if [ "$LIVE" = "true" ] && [ -f "$batch/result.json" ]; then
+              # read-only; writes live_check into result.json, so it runs before the file is kept
+              env -u GH_TOKEN python -m publish.youtube_live_check --assets "$batch" --tag "$tag" \
+                --summary "$GITHUB_STEP_SUMMARY" || check_rc=$?
+              if [ "$check_rc" -ne 0 ] && [ "$check_rc" -ne 3 ]; then  # 3: no quota left for the check, the next run does it
+                echo "::error::live check of $tag failed; see the job summary"
+                failed=1
+              fi
               mkdir -p "$RUNNER_TEMP/results/$tag"
               cp "$batch/result.json" "$RUNNER_TEMP/results/$tag/result.json"
               env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
-                gh release upload "$tag" "$batch/result.json" --clobber --repo "$GITHUB_REPOSITORY" || failed=1
+                gh release upload "$tag" "$batch/result.json" --clobber --repo "$GITHUB_REPOSITORY" || { failed=1; result_kept=false; }
             fi
             rm -f "$RUNNER_TEMP/current"
-            if [ "$LIVE" = "true" ] && grep -qx 'complete=true' "$RUNNER_TEMP/out" 2>/dev/null; then
+            # A complete batch whose check did not pass keeps its draft for the next check, but only with its
+            # result.json: a draft without it would be uploaded a second time.
+            if [ "$LIVE" = "true" ] && grep -qx 'complete=true' "$RUNNER_TEMP/out" 2>/dev/null \
+                && { [ "$check_rc" -eq 0 ] || [ "$result_kept" = "false" ]; }; then
               env -u YT_CLIENT_ID -u YT_CLIENT_SECRET -u YT_REFRESH_TOKEN \
                 gh release delete "$tag" --yes --repo "$GITHUB_REPOSITORY" || failed=1
             fi

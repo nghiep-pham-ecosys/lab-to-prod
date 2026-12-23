@@ -29,7 +29,7 @@ The youtube-upload workflow downloads the assets with GITHUB_TOKEN into one fold
   step (thumbnails.set). A refused thumbnail is not a failure: the batch stays ``complete`` and the run green, and the
   refusal is in result.json and the summary. The step output is then ``complete=false``, so the workflow keeps the
   draft release and the next run tries only the thumbnail again, ``MAX_THUMBNAIL_TRIES`` times in all; after that the
-  summary asks for it to be set in Studio and the draft goes. A daily limit does not use up a try.
+  summary asks for it to be set in Studio (the live check fails until it is). A daily limit does not use up a try.
 - Quota is logged per call (see youtube.py) and totalled in result.json.
 - The PAUSE file at the repository root stops the run before any call.
 
@@ -60,6 +60,7 @@ result.json (read by ``motion-studio finish-upload``)::
      "quota": {"videos_insert": 1, "captions_insert": 1, "playlists_list": 1, "playlists_insert": 0,
                "playlist_items_list": 1, "playlist_items_insert": 1, "units": 452}}
 
+``publish.youtube_live_check`` adds a ``live_check`` block and its calls in ``quota``.
 A refused thumbnail has ``"set": false`` and an ``error``; ``quota.thumbnails_set`` is there once one was tried.
 """
 from __future__ import annotations
