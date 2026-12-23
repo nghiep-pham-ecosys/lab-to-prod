@@ -126,7 +126,7 @@ class FakeYT:
         return [(m, name) for m, name, _ in self.calls if name != "token"]
 
 
-def video(vid, title, description="New copy. Made with AI voice.", add=(), remove=(), kind="short"):
+def video(vid, title, description="New copy.", add=(), remove=(), kind="short"):
     return {"type": "video", "id": vid, "kind": kind, "job": "example", "title": title, "description": description,
             "playlist_add": list(add), "playlist_remove": list(remove)}
 
@@ -186,7 +186,7 @@ def test_live_updates_snippet_resends_fields_and_never_touches_status(repo):
     out = repo / "out"
     assert ym.run(ctx, assets, TAG, github_output=out) == 0
     v1 = http.videos[V1]
-    assert v1["snippet"] == {"title": "New 1 #Shorts", "description": "New copy. Made with AI voice.",
+    assert v1["snippet"] == {"title": "New 1 #Shorts", "description": "New copy.",
                              "categoryId": "28", "tags": ["toy"], "defaultLanguage": "en",
                              "defaultAudioLanguage": "en"}
     assert v1["status"] == {"privacyStatus": "private", "publishAt": "2026-12-20T12:00:00Z"}

@@ -38,14 +38,16 @@ manifest.json (written by ``motion-studio stage-upload``)::
     {"version": 1, "tag": "yt-rag-en", "job": "rag",
      "items": [{"key": "rag.en", "kind": "video", "path": "rag.en.mp4", "video": "rag.en.mp4",
                 "captions": "rag.en.srt", "title": "...", "description": "...", "tags": ["rag"],
-                "language": "en", "publish_at": "2026-12-01T19:00:00+07:00", "synthetic_media": true,
+                "language": "en", "publish_at": "2026-12-01T19:00:00+07:00", "synthetic_media": false,
                 "playlist": {"title": "...", "description": "...", "privacy": "public"},
                 "thumbnail": "rag.en.thumb.png"}]}
 
 ``playlist`` is optional; ``description`` defaults to "" and ``privacy`` (public, unlisted or private) to public.
 ``thumbnail`` is optional: a PNG or JPEG asset of at most 2 MiB; without it YouTube picks a frame.
-``synthetic_media`` must be ``true`` on every item: it sets YouTube's altered or synthetic content flag, which is how
-these videos disclose their AI voices and images. The description needs no "made with AI" text (decided 2026-12-11).
+``synthetic_media`` is optional and, when present, a boolean; it is passed through as YouTube's altered or synthetic
+content flag (``containsSyntheticMedia``) and defaults to ``false``. The videos carry no AI label (decided 2026-12-23):
+YouTube does not ask creators to disclose their own cloned voice or clearly unrealistic animation (YouTube Help answer
+14328491, read 2026-12-23). AI-generated music still needs the flag, so such a video sets ``true``.
 
 result.json (read by ``motion-studio finish-upload``)::
 
@@ -157,9 +159,9 @@ def _check_item(i: int, item: object, assets: Path, keys: set[str]) -> list[str]
         parse_time(item.get("publish_at"), f"{where} publish_at")
     except ManifestError as exc:
         problems.append(str(exc))
-    if item.get("synthetic_media") is not True:
-        problems.append(f"{where}: synthetic_media must be true (got {json.dumps(item.get('synthetic_media'))}); "
-                        "videos made with AI tools are disclosed through YouTube's altered or synthetic content setting")
+    if "synthetic_media" in item and not isinstance(item["synthetic_media"], bool):
+        problems.append(f"{where}: synthetic_media must be true or false when present "
+                        f"(got {json.dumps(item['synthetic_media'])})")
     if "playlist" in item:
         problems += _check_playlist(item["playlist"], where)
     if "thumbnail" in item:
@@ -276,7 +278,7 @@ def body_for(ctx: Context, item: dict) -> dict:
         snippet["tags"] = item["tags"]
     return {"snippet": snippet,
             "status": {"privacyStatus": "private", "publishAt": youtube_time(parse_time(item["publish_at"], item["key"])),
-                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": item.get("synthetic_media", True)}}
+                       "selfDeclaredMadeForKids": False, "containsSyntheticMedia": item.get("synthetic_media", False)}}
 
 
 def watch_url(item: dict, video_id: str) -> str:
