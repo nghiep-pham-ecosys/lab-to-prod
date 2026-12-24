@@ -195,8 +195,10 @@ def render(folder: Path, theme_name: str | None = None) -> Path:
         brand.panel(c, [M, y, W - M, y + box_h], t, key)
         vf, vsize, _ = fit(c, stat["value"], o["display"], weight, [230, 200, 170, 140, 110], inner - 100, 1)
         c.text((M + 50, y + box_h * 0.42), str(stat["value"]), vf, t["panel_accent"], anchor="lm")
-        c.text((M + 54, y + box_h * 0.80), caps(stat.get("label", "")), brand.font(o["mono"], 32 * SS, 600),
-               t["panel_fg"], anchor="lm", spacing=3)
+        label, label_f = caps(stat.get("label", "")), brand.font(o["mono"], 32 * SS, 600)
+        if c.width(label, label_f, 3) > inner - 100:   # as drawn: capitals, letter spacing 3
+            raise ValueError(f"stat label does not fit on one line; shorten it: {label!r}")
+        c.text((M + 54, y + box_h * 0.80), label, label_f, t["panel_fg"], anchor="lm", spacing=3)
         y += box_h
         if stat.get("note"):
             nf, _, nl = fit(c, stat["note"], o["body"], 400, [36, 32], inner, 2)
