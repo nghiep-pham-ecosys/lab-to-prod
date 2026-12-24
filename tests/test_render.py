@@ -48,6 +48,19 @@ def test_text_that_cannot_fit_is_an_error_not_a_clipped_image(tmp_path):
         image_render.render(folder_with(tmp_path, card))
 
 
+def test_stat_label_is_measured_as_drawn_and_raises_when_too_long(tmp_path):
+    def card(label):
+        return {**CARDS["stat"], "stat": {"value": "0.62", "label": label}}
+
+    # 41 characters fill the panel at 32 px with letter spacing 3; without the spacing 48 would pass.
+    image_render.render(folder_with(tmp_path, card("x" * 41)))
+    (tmp_path / "image.png").unlink()
+    for n in (42, 48, 80):
+        with pytest.raises(ValueError, match="stat label does not fit"):
+            image_render.render(folder_with(tmp_path, card("x" * n)))
+    assert not (tmp_path / "image.png").exists()
+
+
 def test_unknown_theme_is_rejected(tmp_path):
     with pytest.raises(ValueError):
         image_render.render(folder_with(tmp_path, CARDS["code"]), "neon")
