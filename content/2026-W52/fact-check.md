@@ -79,12 +79,12 @@ with `gh pr view 107` and `gh pr diff 107`). `pns_side.py` was run twice with ff
 | --- | --- | --- |
 | The gate wants -14 LUFS and at most -1 dBTP true peak on the finished file; loudnorm aims 1 dB lower, at -2 dBTP, because the encode raises peaks | Done work | `docs/spec.md` table: "the gate allows at most -1 dBTP on the finished AAC file; the encode raises peaks, so `loudnorm` aims 1 dB lower"; README: "-14 LUFS and -2 dBTP true peak" |
 | The renders use an AI voice | Done work | the pipeline's voice step runs TTS engines (Kokoro, Chatterbox, VieNeu; `src/motion_studio/tts/`) |
-| On 15 December a quiet lesson left loudnorm at -2.0 dBTP and measured +0.9 dBTP after the AAC encode | Done work | spec: "a quiet lesson (-26.4 LUFS in, -2.0 dBTP out of loudnorm) measuring +0.9 dBTP after the encode"; PR body: "The 15/12 lesson re-rendered" |
+| On 15 December loudnorm reported -2.0 dBTP for a quiet lesson, and the file measured +0.9 dBTP after the AAC encode | Done work | spec table: "Measured rises from the loudnorm report to the encoded file" (-2.0 is the filter's own report, not a measurement of the mix); spec: "a quiet lesson (-26.4 LUFS in, -2.0 dBTP out of loudnorm) measuring +0.9 dBTP after the encode"; PR body: "The 15/12 lesson re-rendered" |
 | ffmpeg's built-in AAC encoder has PNS on by default; it replaces some high bands with noise the decoder makes up | Sourced + Done work | ffmpeg codecs doc, aac_pns: "Uses perceptual noise substitution to replace low entropy high frequency bands with imperceptible white noise during the decoding process. By default, it's enabled"; `ffmpeg -h encoder=aac`: "Perceptual noise substitution (default true)" |
 | per channel; on a mono narration it put noise between left and right | Done work | spec: "PNS replaces high bands with random noise per channel, so on a mono narration it puts bursts between L and R" |
 | side peak -18.7 dB, and -38.8 dB with -aac_pns 0 | Done work | PR body: "side peak -18.7 dB, now -38.8 dB" |
 | Toy test: -31.4 dB with PNS, -66.2 dB without | Ran | `pns_side.py`: `PNS on (ffmpeg default): L minus R peak -31.4 dB`, `PNS off (-aac_pns 0): L minus R peak -66.2 dB` (speech-like bed from the PR's render test, 192 kb/s) |
-| PNS off was not enough: in a synthetic test the true peak still rose from -2.0 to +0.14 dBTP | Done work | spec table: "the synthetic burst test -2.0 to +0.14 dBTP"; test comment: "the first encode still measures about +0.1 dBTP (loudnorm reports -2.0)" with PNS off and the burst limited |
+| PNS off was not enough: a synthetic burst that loudnorm reported at -2.0 dBTP still measured +0.14 dBTP after the encode | Done work | spec table: "the synthetic burst test -2.0 to +0.14 dBTP"; test comment: "the first encode still measures about +0.1 dBTP (loudnorm reports -2.0)" with PNS off and the burst limited |
 | Second layer: isolated clicks are limited before loudnorm; with PNS off and the clicks limited, the lesson re-rendered at -14.3 LUFS, -1.5 dBTP, gate 8 of 8 | Done work | spec step 2 ("Clicks are limited first"); spec: "the same lesson re-rendered with PNS off and step 2 measured -1.47 dBTP"; PR body: "-14.3 LUFS, -1.5 dBTP, gate 8/8" |
 | One safety-net pass brought the synthetic test to -1.49 dBTP | Done work | spec table: "after one step 6 pass (TP target -3.64) -3.64 to -1.49 dBTP" |
 | The render measures the encoded file the way the gate does; above -1.2 dBTP it runs loudnorm again with a lower peak target, at most twice | Done work | spec step 6: "the encoded file is measured as the gate measures it. If its true peak is above -1.2 dBTP ... At most 2 passes"; `MAX_PEAK_PASSES = 2` |
@@ -98,6 +98,10 @@ PR's measured numbers.
 Judge round 1 (passed, 4.4 mean, technical_accuracy 3): the post implied the safety net fixed the real lesson. It now
 says PNS off plus the click limiter brought the lesson to -1.5 dBTP, and the safety net is for the synthetic burst
 (-2.0 to +0.14 dBTP, one pass to -1.49). Judged again.
+
+Wording corrected on 24 December: the post said the narration "left loudnorm at -2.0 dBTP" and the burst "rose from
+-2.0". Both numbers are what the loudnorm filter reported; the mix was not measured before the encode. LinkedIn, X,
+Telegram, the alt text and the card now say "reported". No number changed.
 
 ## Judge round 2 and the edits after it
 
