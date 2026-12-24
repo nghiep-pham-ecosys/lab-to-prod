@@ -9,7 +9,8 @@ GITHUB_TOKEN (drafts are listed only for push access) and runs:
 
 It prints one tag per line: draft releases whose tag starts with ``yt-``, that hold ``manifest.json``, oldest first
 (``created_at``, then tag). A batch whose upload has started (``result.json`` on the release) is picked again, so the
-next run continues it. With a ``PAUSE`` file at the repository root it prints nothing and says why on stderr.
+next run continues it; so is a complete batch whose live check (youtube_live_check) has not passed: nothing is uploaded
+again, only the check runs. With a ``PAUSE`` file at the repository root it prints nothing and says why on stderr.
 """
 from __future__ import annotations
 
