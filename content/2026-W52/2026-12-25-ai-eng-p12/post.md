@@ -33,7 +33,7 @@ On 15 December one quiet lesson failed the gate anyway. Pull request 107 fixed i
 
 First, ffmpeg's built-in AAC encoder turns on perceptual noise substitution (PNS) by default: some high bands become noise the decoder makes up, per channel.
 
-My narration is mono, so left and right should match. PNS put noise between them: side peak -18.7 dB, and -38.8 dB with -aac_pns 0. A toy test in the post folder gives -31.4 and -66.2 dB.
+My narration is mono, so left and right should match. PNS put noise between them. In a toy test in the post folder, the left-minus-right peak is -31.4 dB with PNS and -66.2 dB with -aac_pns 0.
 
 Second, isolated clicks are limited before loudnorm. With PNS off and the clicks limited, the lesson re-rendered at -14.3 LUFS and -1.5 dBTP, gate 8 of 8.
 
@@ -73,7 +73,7 @@ Part 12 of my AI Engineering notes.
 
 1 dB of headroom was not enough. loudnorm reported -2.0 dBTP for my narration; the AAC file measured +0.9 dBTP (the gate allows -1 dBTP).
 
-nghiep-motion-studio pull request 107, three layers. ffmpeg's AAC encoder has perceptual noise substitution on by default: on a mono voice it put noise between left and right (side peak -18.7 dB, -38.8 dB with -aac_pns 0; a toy test at 192 kb/s gives -31.4 and -66.2 dB). Isolated clicks are now limited before loudnorm: with both, the lesson re-rendered at -14.3 LUFS, -1.5 dBTP, gate 8 of 8. And a safety net: a synthetic burst still measured +0.14 dBTP after the encode (loudnorm had reported -2.0), so the render measures the encoded file as the gate does and, above -1.2 dBTP, runs loudnorm again with a lower peak target, at most twice.
+nghiep-motion-studio pull request 107, three layers. ffmpeg's AAC encoder has perceptual noise substitution on by default: on a mono voice it put noise between left and right (in a toy test at 192 kb/s the left-minus-right peak is -31.4 dB, and -66.2 dB with -aac_pns 0). Isolated clicks are now limited before loudnorm: with both, the lesson re-rendered at -14.3 LUFS, -1.5 dBTP, gate 8 of 8. And a safety net: a synthetic burst still measured +0.14 dBTP after the encode (loudnorm had reported -2.0), so the render measures the encoded file as the gate does and, above -1.2 dBTP, runs loudnorm again with a lower peak target, at most twice.
 
 Lesson: measure the file you ship, not the mix before the encoder.
 

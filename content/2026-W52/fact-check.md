@@ -82,7 +82,6 @@ with `gh pr view 107` and `gh pr diff 107`). `pns_side.py` was run twice with ff
 | On 15 December loudnorm reported -2.0 dBTP for a quiet lesson, and the file measured +0.9 dBTP after the AAC encode | Done work | spec table: "Measured rises from the loudnorm report to the encoded file" (-2.0 is the filter's own report, not a measurement of the mix); spec: "a quiet lesson (-26.4 LUFS in, -2.0 dBTP out of loudnorm) measuring +0.9 dBTP after the encode"; PR body: "The 15/12 lesson re-rendered" |
 | ffmpeg's built-in AAC encoder has PNS on by default; it replaces some high bands with noise the decoder makes up | Sourced + Done work | ffmpeg codecs doc, aac_pns: "Uses perceptual noise substitution to replace low entropy high frequency bands with imperceptible white noise during the decoding process. By default, it's enabled"; `ffmpeg -h encoder=aac`: "Perceptual noise substitution (default true)" |
 | per channel; on a mono narration it put noise between left and right | Done work | spec: "PNS replaces high bands with random noise per channel, so on a mono narration it puts bursts between L and R" |
-| side peak -18.7 dB, and -38.8 dB with -aac_pns 0 | Done work | PR body: "side peak -18.7 dB, now -38.8 dB" |
 | Toy test: -31.4 dB with PNS, -66.2 dB without | Ran | `pns_side.py`: `PNS on (ffmpeg default): L minus R peak -31.4 dB`, `PNS off (-aac_pns 0): L minus R peak -66.2 dB` (speech-like bed from the PR's render test, 192 kb/s) |
 | PNS off was not enough: a synthetic burst that loudnorm reported at -2.0 dBTP still measured +0.14 dBTP after the encode | Done work | spec table: "the synthetic burst test -2.0 to +0.14 dBTP"; test comment: "the first encode still measures about +0.1 dBTP (loudnorm reports -2.0)" with PNS off and the burst limited |
 | Second layer: isolated clicks are limited before loudnorm; with PNS off and the clicks limited, the lesson re-rendered at -14.3 LUFS, -1.5 dBTP, gate 8 of 8 | Done work | spec step 2 ("Clicks are limited first"); spec: "the same lesson re-rendered with PNS off and step 2 measured -1.47 dBTP"; PR body: "-14.3 LUFS, -1.5 dBTP, gate 8/8" |
@@ -101,7 +100,9 @@ says PNS off plus the click limiter brought the lesson to -1.5 dBTP, and the saf
 
 Wording corrected on 24 December: the post said the narration "left loudnorm at -2.0 dBTP" and the burst "rose from
 -2.0". Both numbers are what the loudnorm filter reported; the mix was not measured before the encode. LinkedIn, X,
-Telegram, the alt text and the card now say "reported". No number changed.
+Telegram, the alt text and the card now say "reported". The pair
+"side peak -18.7 dB, now -38.8 dB" was removed: the pull request does not name the file it was measured on, and no
+script reproduces it. The toy test numbers stay.
 
 ## Judge round 2 and the edits after it
 
