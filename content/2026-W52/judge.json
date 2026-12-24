@@ -1,6 +1,6 @@
 {
   "week": "2026-W52",
-  "judged_at": "2026-12-20T05:58:50+00:00",
+  "judged_at": "2026-12-24T08:52:25+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -104,7 +104,7 @@
       }
     },
     "2026-12-25-ai-eng-p12": {
-      "sha256": "df6c6a20520cf7a8a7732a5d5aba83b4bb8bc903187ff36c35cae8a61099e2e6",
+      "sha256": "450225d298c812c28457abb66af349e09d8aa835b17cac597f34dcc53a81dbe5",
       "scores": {
         "technical_accuracy": 5,
         "sources": 5,
@@ -113,10 +113,10 @@
         "no_banned_info": 5
       },
       "mean": 4.8,
-      "notes": "Work opened: nghiep-motion-studio PR #107 (view and diff), merged 2026-12-15T11:04Z. Every number in the post is in the change. From docs/spec.md: the quiet lesson at -2.0 dBTP out of loudnorm and +0.9 after the encode; the re-render with PNS off and the click limiter at -1.47 dBTP; the synthetic burst going from -2.0 to +0.14 dBTP, then one step-6 pass (TP target -3.64) to -1.49 dBTP; the trigger above -1.2 dBTP and at most 2 passes; loudnorm aiming 1 dB under the gate's -1 dBTP. From the PR body: side peak -18.7 dB, then -38.8 dB with -aac_pns 0, and the lesson at -14.3 LUFS, -1.5 dBTP, gate 8/8. From the diff: aac_args sets -aac_pns 0, and declick_filter adds an alimiter before loudnorm. The layer order matches the spec, and the post correctly says the safety net is for the synthetic burst, not the real lesson. I ran pns_side.py with the local ffmpeg; it matches pns_side.expected exactly (-31.4 and -66.2 dB) and is labelled as a toy test. Sources: the ffmpeg-codecs page says of aac_pns 'replace low entropy high frequency bands with imperceptible white noise during the decoding process. By default, it's enabled', and `ffmpeg -h encoder=aac` shows 'default true'. The ITU BS.1770 link returns 200. The validate and format checks pass. I found nothing wrong. One small gap: the post does not say which file the -18.7/-38.8 dB side peaks were measured on (the PR body implies the real narration). The one-idea score is 4 because three layers plus a toy number make the LinkedIn text dense; the hook, lesson and closing question are good. Trimming the toy-test sentence from LinkedIn (it stays on the card and in Telegram) would make the idea sharper.",
+      "notes": "Work change opened: nghiep-motion-studio PR 107 (public, merged 2026-12-15T11:04Z), body and diff, plus issue 103. The post's idea is in that change. Found there: gate limit -1 dBTP and loudnorm target -2 dBTP; the 15 December lesson at -2.0 reported by loudnorm and +0.9 dBTP after AAC; -aac_pns 0 on every AAC encode; clicks limited before loudnorm; -14.3 LUFS, -1.5 dBTP, gate 8/8; synthetic burst -2.0 to +0.14, then -1.49 after one pass; -1.2 dBTP trigger and at most 2 passes. Checked by running: pns_side.py matches its .expected file exactly (ffmpeg 6.1.1; L minus R -31.4 dB with PNS, -66.2 dB without). I also rebuilt the PR's burst test as an audio-only chain in my scratchpad: loudnorm reported -2.00, the AAC file measured +0.11 dBTP, and with the -3.64 target it measured -1.50, in line with the post's +0.14 and -1.49. Sources: the ffmpeg codecs page and `ffmpeg -h encoder=aac` both confirm PNS is on by default and replaces high bands with noise at decode. The ITU BS.1770 link answers 200; I did not read the document. The image matches the text and has no AI label. No employer, client, private link or secret found. Nothing wrong found. Optional improvements, none blocking: (1) 'reported' is the right word and should stay: in my rebuild the WAV out of loudnorm already measured -1.67 dBTP, not -2.0, so a small part of the rise comes before the encoder. The card headline 'The encoder moved the peak' and the Facebook text give the encoder all of it; one clause would be more exact. (2) The toy test shows noise between channels, not the size of the true-peak rise (its true peak moves only from -16.2 to -15.7 dBTP). In my burst rebuild, PNS on or off made no difference to the true peak (+0.11 both). X and Facebook say PNS is one cause, as the PR does; LinkedIn and Telegram do not, and could add 'one cause' and that PNS's share of the +0.9 was not isolated. (3) X gives the fix as -aac_pns 0 plus measuring and leaves out the click limiter; acceptable for the length. (4) LinkedIn says 'with an AI voice' in the prose. I read the no-AI-label rule as covering images and videos, so I did not mark it down; the author may want to confirm. one_clear_idea is 4 because three layers and about ten measurements compete with the single lesson; dropping the pass-by-pass burst numbers from LinkedIn would raise it.",
       "format": {
         "linkedin": {
-          "words": 269,
+          "words": 266,
           "hook_lines": 1,
           "long_paragraphs": 0,
           "ends_with_question": true,
@@ -129,7 +129,7 @@
         "x": {
           "posts": 1,
           "chars": [
-            269
+            274
           ],
           "hook_has_number": true,
           "warnings": []
