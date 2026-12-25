@@ -258,6 +258,14 @@ def test_past_publish_time_is_refused_and_publish_at_moves_the_batch(repo):
     assert [b["status"]["publishAt"] for b in moved.http.bodies()] == ["2026-12-08T12:00:00.000Z", "2026-12-09T12:00:00.000Z"]
 
 
+def test_a_stale_batch_run_by_tag_fails_and_calls_nothing(repo):
+    """The queue leaves a stale batch out (youtube_queue); one started by hand must still fail."""
+    assets = stage(repo, batch())
+    late = ctx_for(repo, now=dt.datetime(2027, 1, 1, tzinfo=TZ))
+    assert yr.run(late, assets, TAG) == 1
+    assert late.http.bodies() == [] and sum("not back-posting" in line for line in late.log) == 2
+
+
 @pytest.mark.parametrize("change, message", [
     ({"title": "x" * 101}, "title must be"),
     ({"title": "a <b>"}, "title must be"),

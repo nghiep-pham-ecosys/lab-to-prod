@@ -8,8 +8,9 @@ name: youtube-upload
 # Every day (schedule) the run drains the queue: every staged draft release that holds manifest.json, oldest first
 # (publish/youtube_queue.py), live. When YouTube says a daily limit is used up (uploadLimitExceeded for the channel's
 # uploads, quotaExceeded for the project's units) the run stops calling, lists what is left in the job summary and
-# ends green; the next day's run continues. A batch that fails (bad manifest, publish time in the past) turns the run
-# red but does not block the batches after it.
+# ends green; the next day's run continues. A batch that fails (bad manifest, for example) turns the run red but
+# does not block the batches after it. A publish time in the past does so only for a partly past batch or a run by
+# tag: the queue leaves out a stale batch (only past items left), reports it once and stays green.
 # By hand, prefer `python -m publish.youtube_dispatch --tag <tag> --live --go`: it refuses while another run of this
 # workflow is queued or running (the concurrency group keeps one pending run; a second dispatch cancels it) and when
 # today's uploads plus the batch pass the daily limit. The raw commands:

@@ -60,8 +60,25 @@ time), with a backup run at 12:37 UTC; GitHub may start either hours late (lab-t
    units), the run makes no more calls. The job summary lists the batches that wait, the run ends **green**, and the
    next day's run continues from `result.json`. A video whose captions or playlist step was stopped by the limit is
    not uploaded again; the next run finishes only that step.
-4. A batch that fails (bad manifest, publish time in the past, release not a draft) turns the run red, but the
+4. A batch that fails (bad manifest, some publish times in the past, release not a draft) turns the run red, but the
    batches after it still go up. Fix it, or run it by hand with `publish_at`, or delete its draft.
+5. A **stale** batch does not turn the queue red. A batch is stale when every item is past its publish time and the only
+   thing left is items that were never uploaded. The queue leaves it out, with one warning and one line in the job
+   summary. A live run then puts the asset `stale-<hash>.json` on the draft, and later runs only log that they leave
+   the batch out. To bring it back:
+   - run it by hand with `publish_at`, or
+   - stage it again with new times. If the draft holds `result.json`, `stage-upload` refuses it: delete the draft first
+     when nothing of the batch is uploaded, else use `publish_at`.
+
+   When some items are uploaded, never delete the draft and stage the batch again: the video ids would be lost and those
+   items would go up twice. The warning then offers only `publish_at`.
+
+   The mark counts only for the same `manifest.json` and `result.json` assets and the same missing items, so a batch
+   that is staged again, or run by hand without finishing, is reported again when it is stale. It is its own
+   asset because `stage-upload` refuses a draft with `result.json`, and because the video ids in that file must not be
+   rewritten for a notice. A batch started by hand
+   with its tag skips this check and still fails when its times are past. So does a batch whose last publish time
+   passes between the queue's pick and its upload; the next run reports it as stale.
 
 By hand, dispatch through the helper. It refuses while another `youtube-upload` run is queued or in progress (the
 concurrency group keeps one pending run, so a second dispatch cancels the first) and when the videos uploaded today
