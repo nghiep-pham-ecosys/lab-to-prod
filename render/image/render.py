@@ -191,7 +191,14 @@ def render(folder: Path, theme_name: str | None = None) -> Path:
     elif layout == "stat":
         stat = card["stat"]
         headline(2, [72, 64, 56])
-        box_h = min(430, body_bottom - y)
+        nf, nl = None, []
+        if stat.get("note"):
+            nf, _, nl = fit(c, stat["note"], o["body"], 400, [36, 32], inner, 2)
+        # The box gives up height so that the note under it ends clear of the lesson.
+        note_h = len(nl) * 46 + 14 if nl else 0
+        box_h = min(430, body_bottom - y - note_h)
+        if box_h < 340:   # the value (up to 230 px) and the label would crowd each other
+            raise ValueError("stat card does not fit; shorten the headline, note or lesson")
         brand.panel(c, [M, y, W - M, y + box_h], t, key)
         vf, vsize, _ = fit(c, stat["value"], o["display"], weight, [230, 200, 170, 140, 110], inner - 100, 1)
         c.text((M + 50, y + box_h * 0.42), str(stat["value"]), vf, t["panel_accent"], anchor="lm")
@@ -200,11 +207,9 @@ def render(folder: Path, theme_name: str | None = None) -> Path:
             raise ValueError(f"stat label does not fit on one line; shorten it: {label!r}")
         c.text((M + 54, y + box_h * 0.80), label, label_f, t["panel_fg"], anchor="lm", spacing=3)
         y += box_h
-        if stat.get("note"):
-            nf, _, nl = fit(c, stat["note"], o["body"], 400, [36, 32], inner, 2)
-            for ln in nl:
-                y += 46
-                c.text((M, y), ln, nf, t["muted"], anchor="lm")
+        for ln in nl:
+            y += 46
+            c.text((M, y), ln, nf, t["muted"], anchor="lm")
     elif layout == "table":
         rows = card["rows"]
         headline(2, [80, 68, 58])
