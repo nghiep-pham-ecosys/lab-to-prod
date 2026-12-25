@@ -70,9 +70,13 @@ time), with a backup run at 12:37 UTC; GitHub may start either hours late (lab-t
    - stage it again with new times. If the draft holds `result.json`, `stage-upload` refuses it: delete the draft first
      when nothing of the batch is uploaded, else use `publish_at`.
 
-   The mark counts only for the same `manifest.json` asset and the same missing items, so a batch that is staged again
-   and goes stale again is reported again. It is its own asset because `stage-upload` refuses a draft with
-   `result.json`, and because the video ids in that file must not be rewritten for a notice. A batch started by hand
+   When some items are uploaded, never delete the draft and stage the batch again: the video ids would be lost and those
+   items would go up twice. The warning then offers only `publish_at`.
+
+   The mark counts only for the same `manifest.json` and `result.json` assets and the same missing items, so a batch
+   that is staged again, or run by hand without finishing, is reported again when it is stale. It is its own
+   asset because `stage-upload` refuses a draft with `result.json`, and because the video ids in that file must not be
+   rewritten for a notice. A batch started by hand
    with its tag skips this check and still fails when its times are past. So does a batch whose last publish time
    passes between the queue's pick and its upload; the next run reports it as stale.
 

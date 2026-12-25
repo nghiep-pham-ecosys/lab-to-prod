@@ -91,7 +91,7 @@ class FakeGitHub:
 
     def __init__(self, tmp_path, monkeypatch):
         self.tmp, self.monkeypatch, self.drafts, self.calls = tmp_path, monkeypatch, {}, []
-        self.next_id, self.upload_fails, self.read_fails = 1, False, False
+        self.next_id, self.upload_fails, self.read_fails, self.states = 1, False, False, {}
 
     def put(self, tag, name, doc):
         self.drafts.setdefault(tag, {})[name] = (self.next_id, json.dumps(doc))
@@ -128,7 +128,8 @@ class FakeGitHub:
         listing, summary = self.tmp / "releases.json", self.tmp / "summary.md"
         listing.write_text(json.dumps([
             {"tag_name": tag, "draft": True, "created_at": "2026-12-01T00:00:00Z",
-             "assets": [{"name": name, "id": i, "state": "uploaded"} for name, (i, _) in assets.items()]}
+             "assets": [{"name": name, "id": i, "state": self.states.get((tag, name), "uploaded")}
+                        for name, (i, _) in assets.items()]}
             for tag, assets in self.drafts.items()]))
         summary.write_text("")
         self.monkeypatch.setenv("GITHUB_REPOSITORY", "example/repo")
@@ -216,6 +217,39 @@ def test_an_upload_after_the_report_makes_a_new_report(github, capsys):
     github.result("yt-old-en", a=up(LATER_PAST))  # a run by hand with publish_at stopped at the daily limit
     tags, err, _ = github.run(capsys)
     assert tags == [] and "publish time of b has passed" in err and len(github.marks("yt-old-en")) == 2
+
+
+def test_a_moved_run_stopped_before_any_upload_makes_a_new_report(github, capsys):
+    github.stage("yt-old-en", a=PAST)
+    github.run(capsys)
+    github.result("yt-old-en", "waiting")  # a run by hand with publish_at met the daily limit at once
+    tags, err, _ = github.run(capsys)
+    assert tags == [] and "::warning::" in err
+    assert "::warning::" not in github.run(capsys)[1]
+
+
+def test_the_warning_never_suggests_a_step_that_uploads_twice(github, capsys):
+    github.stage("yt-half-en", a=PAST, b=PAST)
+    github.result("yt-half-en", a=up(PAST))
+    _, _, summary = github.run(capsys)
+    assert "Some items are already uploaded: run it by hand with a new publish_at. Do not delete the draft" in summary
+    assert "stage it again, or delete its draft" not in summary
+
+
+def test_the_warning_offers_every_way_out_when_nothing_is_uploaded(github, capsys):
+    github.stage("yt-old-en", a=PAST)
+    _, _, summary = github.run(capsys)
+    assert "Run it by hand with a new publish_at, stage it again, or delete its draft." in summary
+    assert "already uploaded" not in summary
+
+
+@pytest.mark.parametrize("state", ["starter", "open"])
+def test_a_half_kept_result_leaves_the_batch_to_the_upload_step(github, capsys, state):
+    github.stage("yt-half-en", a=PAST)
+    github.result("yt-half-en")
+    github.states["yt-half-en", "result.json"] = state
+    tags, err, _ = github.run(capsys)
+    assert tags == ["yt-half-en"] and "cannot tell" in err and not github.marks("yt-half-en")
 
 
 def test_an_unreadable_batch_is_picked(github, capsys):
