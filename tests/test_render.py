@@ -61,6 +61,43 @@ def test_stat_label_is_measured_as_drawn_and_raises_when_too_long(tmp_path):
     assert not (tmp_path / "image.png").exists()
 
 
+def _stat_text_boxes(tmp_path, monkeypatch, note):
+    """Top and bottom in px of each drawn line of the note and the lesson, on the fullest stat card."""
+    drawn = []
+    real_text = image_render.brand.Canvas.text
+
+    def spy(self, xy, s, fnt, *args, **kwargs):
+        box = fnt.getbbox(s, anchor="lm")
+        drawn.append((s, xy[1] + box[1] / image_render.SS, xy[1] + box[3] / image_render.SS))
+        return real_text(self, xy, s, fnt, *args, **kwargs)
+
+    monkeypatch.setattr(image_render.brand.Canvas, "text", spy)
+    lesson = "Report both numbers, because each of the two hides a mistake that the other one shows."
+    card = {"layout": "stat", "headline": "80% precision, and 5 bad answers still got through",
+            "stat": {"value": "0.62", "label": "recall", "note": note}, "lesson": lesson}
+    image_render.render(folder_with(tmp_path, card))
+    return [[d for d in drawn if len(d[0]) > 4 and d[0] in text] for text in (note, lesson)]
+
+
+@pytest.mark.parametrize("note, lines", [
+    ("8 of 13 bad answers caught", 1),
+    ("Toy example: 13 bad answers, 10 flagged by the gate, 8 flagged correctly, and 5 that still went through.", 2),
+])
+def test_stat_note_ends_above_the_lesson(tmp_path, monkeypatch, note, lines):
+    note_boxes, lesson_boxes = _stat_text_boxes(tmp_path, monkeypatch, note)
+    assert (len(note_boxes), len(lesson_boxes)) == (lines, 2)
+    assert lesson_boxes[0][1] - note_boxes[-1][2] >= 10
+
+
+def test_stat_card_without_room_for_the_box_raises(tmp_path, monkeypatch):
+    # The size limits of headline, note and lesson keep the box above the minimum, so use a shorter card.
+    monkeypatch.setattr(image_render, "H", 1100)
+    with pytest.raises(ValueError, match="stat card does not fit"):
+        _stat_text_boxes(tmp_path, monkeypatch, "Toy example: 13 bad answers, 10 flagged by the gate, 8 flagged "
+                                                "correctly, and 5 that still went through.")
+    assert not (tmp_path / "image.png").exists()
+
+
 def test_unknown_theme_is_rejected(tmp_path):
     with pytest.raises(ValueError):
         image_render.render(folder_with(tmp_path, CARDS["code"]), "neon")
