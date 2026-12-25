@@ -868,6 +868,20 @@
       "comment": true,
       "id": "urn:li:share:7542035240521940992",
       "url": "https://www.linkedin.com/feed/update/urn:li:share:7542035240521940992/"
+    },
+    "x": {
+      "at": "2026-12-25T01:30:01+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2136273224979845246",
+      "via": "chrome"
+    }
+  },
+  "2026-12-25:reply": {
+    "x": {
+      "at": "2026-12-25T01:46:09+00:00",
+      "manual": true,
+      "url": "https://x.com/pqnghiep1354/status/2136277285800161524",
+      "via": "chrome"
     }
   },
   "2026-12-28": {
