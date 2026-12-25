@@ -3,9 +3,11 @@
     python -m publish.comments list [--days 7] [--post-days 60] [--channel youtube] [--out FILE] [--summary FILE]
     python -m publish.comments reply --file replies.json [--live] [--out FILE] [--summary FILE]
 
-`list` reads the posts from published.json (the `youtube` and `facebook` entries with an id), asks each platform for
-the top-level comments of the last `--days` days, drops those already answered by our own channel or Page, and
-prints a JSON list: {channel, post_key, post_url, comment_id, author, text, at}. It never posts.
+`list` asks each platform for the top-level comments of the last `--days` days, drops those already answered by our
+own channel or Page, and prints a JSON list: {channel, post_key, post_url, comment_id, author, text, at}. It never
+posts. YouTube: one scan of the whole channel, so a video that is not in published.json counts too; its post_key is
+`video:<video id>`. Comments on a video that is not public are left out and only counted, because an unlisted link must
+not reach a public log. Facebook: the posts in published.json that are at most `--post-days` old.
 
 `reply` reads a JSON list of {channel, comment_id, text}. For every item it first checks that our channel or Page has
 not answered that comment yet (so a second run never posts twice), then posts the reply. Without `--live` it only
@@ -15,15 +17,22 @@ each reply text; nothing here writes a reply by itself (CLAUDE.md rule 6).
 Secrets: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (YouTube) and FB_PAGE_ID, FB_PAGE_TOKEN (Facebook). A
 channel whose secrets are missing is skipped with a warning. Errors print the platform's message, never a token.
 
-YouTube Data API v3 (docs checked 27 Nov 2026):
+YouTube Data API v3 (docs checked 27 Nov 2026; commentThreads.list, videos.list and the quota table 25 Dec 2026):
   https://developers.google.com/youtube/v3/docs/commentThreads/list
   https://developers.google.com/youtube/v3/docs/commentThreads
   https://developers.google.com/youtube/v3/docs/comments
   https://developers.google.com/youtube/v3/docs/comments/list
   https://developers.google.com/youtube/v3/docs/comments/insert
   https://developers.google.com/youtube/v3/docs/channels/list
-- commentThreads.list (1 unit): part `snippet,replies`, filter `videoId`, maxResults 1-100, `order=time` (the
-  default), `textFormat=plainText`, `pageToken`/`nextPageToken`.
+  https://developers.google.com/youtube/v3/docs/videos/list
+  https://developers.google.com/youtube/v3/determine_quota_cost
+- commentThreads.list (1 unit a page): part `snippet,replies`, filter `allThreadsRelatedToChannelId` ("comment threads
+  for all videos associated with the specified channel ID"; with the owner's token also those on unlisted videos),
+  maxResults 1-100, `order=time` (the default, and `relevance` is not supported with this filter),
+  `textFormat=plainText`, `pageToken`/`nextPageToken`. `snippet.videoId` names the video. The page does not say whether
+  `time` is the time of the comment or of its last reply, so the scan stops at a page without any recent comment, not
+  at the first old one.
+- videos.list (1 unit): part `status`, `id` with up to 50 ids; "invalid or inaccessible video IDs are omitted".
 - `replies.comments` "contains a limited number of replies": when it is shorter than `snippet.totalReplyCount`,
   comments.list with `parentId` (1 unit a page, maxResults 1-100) gives them all.
 - Comment fields used: `id`, `snippet.authorDisplayName`, `snippet.authorChannelId.value`, `snippet.textDisplay`
@@ -72,8 +81,9 @@ from .youtube import API as YT_API, access_token
 
 CHANNELS = ("youtube", "facebook")
 NEEDS = {"youtube": ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"), "facebook": ("FB_PAGE_ID", "FB_PAGE_TOKEN")}
-MAX_PAGES = 20            # 100 comments a page: 2,000 comments a post before the tool gives up
-YT_LIST_UNITS = 1         # commentThreads.list, comments.list, channels.list
+MAX_PAGES = 20            # 100 comments a page: 2,000 comments a post or channel scan before the tool gives up
+YT_LIST_UNITS = 1         # commentThreads.list, comments.list, channels.list, videos.list
+YT_IDS = 50               # videos.list: ids in one call
 YT_INSERT_UNITS = 50      # comments.insert
 FB_FIELDS = "id,from,message,created_time,parent,comments{from}"
 
@@ -135,24 +145,30 @@ class YouTube:
             self._me = items[0]["id"]
         return self._me
 
-    def threads(self, video_id: str, since: dt.datetime):
-        """Top-level comment threads of the video, newest first, until one is older than `since`."""
+    def threads(self, since: dt.datetime):
+        """Top-level comment threads on every video of our channel, not older than `since`."""
         token = None
         for _ in range(MAX_PAGES):
-            params = {"part": "snippet,replies", "videoId": video_id, "maxResults": 100, "order": "time",
-                      "textFormat": "plainText"}
+            params = {"part": "snippet,replies", "allThreadsRelatedToChannelId": self.me(), "maxResults": 100,
+                      "order": "time", "textFormat": "plainText"}
             if token:
                 params["pageToken"] = token
             page = self._get("commentThreads", params, "YouTube commentThreads.list")
-            for item in page.get("items") or []:
-                top = item["snippet"]["topLevelComment"]
-                if _when(top["snippet"]["publishedAt"]) < since:
-                    return
-                yield item
+            recent = [t for t in page.get("items") or []
+                      if _when(t["snippet"]["topLevelComment"]["snippet"]["publishedAt"]) >= since]
+            yield from recent
             token = page.get("nextPageToken")
-            if not token:
+            if not token or not recent:
                 return
-        raise PublishError(f"commentThreads.list gave more than {MAX_PAGES} pages for {video_id}; refusing to guess")
+        raise PublishError(f"commentThreads.list gave more than {MAX_PAGES} pages for the channel; refusing to guess")
+
+    def public_videos(self, video_ids: set[str]) -> set[str]:
+        """The ids among video_ids whose video is public."""
+        ids, public = sorted(video_ids), set()
+        for i in range(0, len(ids), YT_IDS):
+            page = self._get("videos", {"part": "status", "id": ",".join(ids[i:i + YT_IDS])}, "YouTube videos.list")
+            public |= {v["id"] for v in page.get("items") or [] if (v.get("status") or {}).get("privacyStatus") == "public"}
+        return public
 
     def replies(self, parent_id: str) -> list[dict]:
         out, token = [], None
@@ -177,16 +193,28 @@ class YouTube:
         replies = shown if len(shown) >= total else self.replies(top["id"])
         return any(self._author(r) == self.me() for r in replies)
 
-    def unanswered(self, key: str, entry: dict, since: dt.datetime) -> list[dict]:
-        out = []
-        for thread in self.threads(entry["id"], since):
+    def unanswered(self, posts: dict[str, tuple[str, dict]], since: dt.datetime, notes: list) -> list[dict]:
+        """Unanswered comments on the public videos of the channel. posts: video id -> (post key, published.json entry)."""
+        waiting = []
+        for thread in self.threads(since):
             top = thread["snippet"]["topLevelComment"]
             if self._author(top) == self.me() or self.answered(thread):
                 continue
+            waiting.append((thread["snippet"].get("videoId", ""), top))
+        public = self.public_videos({video for video, _ in waiting if video})
+        out = []
+        for video, top in waiting:
+            if video not in public:
+                continue
+            key, entry = posts.get(video, (f"video:{video}", {}))
             snip = top["snippet"]
-            out.append({"channel": "youtube", "post_key": key, "post_url": entry.get("url", ""), "comment_id": top["id"],
+            out.append({"channel": "youtube", "post_key": key,
+                        "post_url": entry.get("url") or f"https://www.youtube.com/watch?v={video}", "comment_id": top["id"],
                         "author": snip.get("authorDisplayName", ""), "text": snip.get("textDisplay", ""),
                         "at": _iso(_when(snip["publishedAt"]))})
+        if len(out) < len(waiting):
+            notes.append(f"youtube: {len(waiting) - len(out)} comment(s) on videos that are not public left out; "
+                         "read them in YouTube Studio")
         return out
 
     def already_replied(self, comment_id: str) -> bool:
@@ -302,25 +330,30 @@ def list_comments(ctx: Context, state: dict, days: int, post_days: int, channels
     since = ctx.now - dt.timedelta(days=days)
     found, notes, ok = [], [], True
     for channel in channels:
-        posts = targets(state, channel, ctx.now, post_days)
-        if not posts:
+        posts = targets(state, channel, ctx.now, post_days) if channel == "facebook" else []
+        if channel == "facebook" and not posts:
             notes.append(f"{channel}: no post in published.json within {post_days} days")
             continue
         client = _client(ctx, channel, notes)
         if client is None:
             ok = False
             continue
+        if channel == "youtube":
+            known = {c["youtube"]["id"]: (key, c["youtube"]) for key, c in state.items()
+                     if not is_followup_key(key) and (c.get("youtube") or {}).get("id")}
+            try:
+                found.extend(client.unanswered(known, since, notes))
+            except PublishError as exc:
+                ok = False
+                notes.append(f"youtube: {exc}")
+            notes.append(f"youtube: {client.units} quota units used")
+            continue
         for key, entry in posts:
             try:
-                if channel == "facebook":
-                    found.extend(client.unanswered(key, entry, since, notes))
-                else:
-                    found.extend(client.unanswered(key, entry, since))
+                found.extend(client.unanswered(key, entry, since, notes))
             except PublishError as exc:
                 ok = False
                 notes.append(f"{channel} {key}: {exc}")
-        if channel == "youtube":
-            notes.append(f"youtube: {client.units} quota units used")
     found.sort(key=lambda c: c["at"], reverse=True)
     return found, notes, ok
 
@@ -432,10 +465,10 @@ def main(argv: list[str] | None = None, env=None, http=requests, root: Path = RO
     sub = ap.add_subparsers(dest="cmd", required=True)
     lp = sub.add_parser("list", help="print unanswered comments as JSON")
     lp.add_argument("--days", type=int, default=7, help="comments from the last N days (default 7)")
-    lp.add_argument("--post-days", type=int, default=60, help="look at posts public in the last N days (default 60)")
+    lp.add_argument("--post-days", type=int, default=60, help="Facebook: look at posts public in the last N days (default 60); YouTube scans every video")
     lp.add_argument("--channel", choices=CHANNELS, action="append", help="limit to a channel (repeatable)")
     lp.add_argument("--redact", action="store_true",
-                    help="leave names and comment text out of stdout and --out (always on in the workflow)")
+                    help="leave names and comment text out of stdout and --out (always on in GitHub Actions)")
     rp = sub.add_parser("reply", help="post approved replies from a JSON file")
     rp.add_argument("--file", required=True, type=Path)
     rp.add_argument("--live", action="store_true", help="really post (otherwise print the plan and call nothing)")
@@ -453,7 +486,7 @@ def main(argv: list[str] | None = None, env=None, http=requests, root: Path = RO
             print("--days and --post-days must be at least 1", file=sys.stderr)
             return 2
         found, notes, ok = list_comments(ctx, State(root).data, args.days, args.post_days, tuple(args.channel or CHANNELS))
-        if args.redact:
+        if args.redact or env.get("GITHUB_ACTIONS"):  # public logs: a run there never shows them, flag or not
             found = redact(found)
         print(json.dumps(found, indent=2, ensure_ascii=False))
         for note in notes:

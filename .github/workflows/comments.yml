@@ -5,9 +5,11 @@ name: comments
 #   gh workflow run comments.yml -f mode=reply -f replies='[{"channel":"youtube","comment_id":"...","text":"..."}]'
 # list reads only: the JSON goes to the job summary and to the artifact comments-list, without names or comment
 # text (--redact): the repository is public, so its run logs and artifacts are too.
+# YouTube is scanned as a whole channel, videos outside published.json included (1 quota unit per 100 comments).
+# To read the comment text for drafting, see "Read the text in private" in publish/README.md, never this workflow.
 # reply posts each reply once (a comment we already answered is skipped) and logs every reply in the job summary
 # and the artifact comments-reply. Nothing is posted unless mode is reply. A file named PAUSE stops a reply run.
-# The post list comes from published.json merged with the publish-state branch (read only, nothing is pushed).
+# The Facebook post list and the post keys come from published.json merged with the publish-state branch (read only, nothing is pushed).
 run-name: comments ${{ inputs.mode }}
 
 on:

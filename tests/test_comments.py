@@ -58,8 +58,8 @@ def yt_comment(cid, author, text, at, channel="UC-acme"):
                                    "textDisplay": text, "publishedAt": at}}
 
 
-def yt_thread(top, replies=(), total=None):
-    return {"snippet": {"topLevelComment": top, "totalReplyCount": len(replies) if total is None else total},
+def yt_thread(top, replies=(), total=None, video="vid1"):
+    return {"snippet": {"videoId": video, "topLevelComment": top, "totalReplyCount": len(replies) if total is None else total},
             "replies": {"comments": list(replies)}}
 
 
@@ -92,6 +92,10 @@ def root(tmp_path):
     return tmp_path
 
 
+def video_status(video, privacy="public"):
+    return {"id": video, "status": {"privacyStatus": privacy}}
+
+
 def list_routes():
     threads = {"items": [
         yt_thread(yt_comment("yt-new", "Acme Reader", "Does this work on CPU?", "2026-11-26T09:00:00Z")),
@@ -105,6 +109,7 @@ def list_routes():
     return {
         ("GET", f"{YT}/channels"): Resp(200, {"items": [{"id": ME}]}),
         ("GET", f"{YT}/commentThreads"): Resp(200, threads),
+        ("GET", f"{YT}/videos"): Resp(200, {"items": [video_status("vid1")]}),
         ("GET", f"{YT}/comments"): Resp(200, {"items": [yt_comment("yt-r2", "Someone", "+1", "2026-11-24T10:00:00Z"),
                                                        yt_comment("yt-r3", "Us", "Here", "2026-11-24T11:00:00Z", channel=ME)]}),
         ("GET", f"{FB}/777/comments"): [
@@ -189,6 +194,109 @@ def test_list_keeps_going_when_one_post_fails(root, capsys):
     assert not ok
     assert [c["comment_id"] for c in found] == ["777_a"]
     assert any("notes:acme-1" in n and "HTTP 400" in n for n in notes)
+
+
+def scan(root, routes, env=ENV):
+    http = FakeHTTP(routes)
+    result = comments.list_comments(
+        comments.Context(root=root, cfg=comments.load_config(root), env=env, http=http, now=NOW),
+        json.loads((root / "published.json").read_text()), days=7, post_days=60, channels=("youtube",))
+    return http, *result
+
+
+def youtube_calls(http, path):
+    return [kw["params"] for _, u, kw in http.calls if u == f"{YT}/{path}"]
+
+
+def test_list_covers_channel_videos_outside_published_json(root):
+    routes = list_routes()
+    routes[("GET", f"{YT}/commentThreads")] = Resp(200, {"items": [
+        yt_thread(yt_comment("c-daily", "Acme Reader", "Which tool?", "2026-11-26T09:00:00Z"), video="daily1"),
+        yt_thread(yt_comment("c-post", "Acme Two", "Nice", "2026-11-25T09:00:00Z"), video="vid1"),
+        yt_thread(yt_comment("c-ours", "Us", "Pinned", "2026-11-25T08:00:00Z", channel=ME), video="daily2"),
+        yt_thread(yt_comment("c-done", "Acme Three", "Hi", "2026-11-25T07:00:00Z"),
+                  [yt_comment("r", "Us", "Hello", "2026-11-25T08:00:00Z", channel=ME)], video="daily2")]})
+    routes[("GET", f"{YT}/videos")] = Resp(200, {"items": [video_status("daily1"), video_status("vid1")]})
+    http, found, notes, ok = scan(root, routes)
+    assert ok
+    assert [(c["comment_id"], c["post_key"], c["post_url"]) for c in found] == [
+        ("c-daily", "video:daily1", "https://www.youtube.com/watch?v=daily1"),
+        ("c-post", "2026-11-20", "https://www.youtube.com/shorts/vid1")]
+    assert youtube_calls(http, "commentThreads") == [{
+        "part": "snippet,replies", "allThreadsRelatedToChannelId": ME, "maxResults": 100, "order": "time",
+        "textFormat": "plainText"}]
+    assert youtube_calls(http, "videos") == [{"part": "status", "id": "daily1,vid1"}]
+    assert "youtube: 3 quota units used" in notes
+
+
+def test_channel_scan_works_with_an_empty_published_json(root):
+    (root / "published.json").write_text("{}")
+    _, found, _, ok = scan(root, list_routes())
+    assert ok and [c["post_key"] for c in found] == ["video:vid1"]
+
+
+def test_channel_scan_never_shows_a_video_that_is_not_public(root, capsys):
+    routes = list_routes()
+    routes[("GET", f"{YT}/commentThreads")] = Resp(200, {"items": [
+        yt_thread(yt_comment("c-unlisted", "Acme Reader", "Hi", "2026-11-26T09:00:00Z"), video="unlisted1"),
+        yt_thread(yt_comment("c-gone", "Acme Two", "Hi", "2026-11-26T08:00:00Z"), video="gone1")]})
+    routes[("GET", f"{YT}/videos")] = Resp(200, {"items": [video_status("unlisted1", "unlisted")]})
+    summary = root / "summary.md"
+    assert comments.main(["list", "--channel", "youtube", "--redact", "--summary", str(summary)], env=ENV,
+                         http=FakeHTTP(routes), root=root, now=NOW) == 0
+    printed = capsys.readouterr()
+    shown = printed.out + printed.err + summary.read_text()
+    assert json.loads(printed.out) == []
+    assert "2 comment(s) on videos that are not public" in shown
+    assert not any(secret in shown for secret in ("unlisted1", "gone1", "c-unlisted", "Acme", "UC-acme"))
+
+
+def test_channel_scan_stops_at_a_page_without_recent_comments(root):
+    old = yt_thread(yt_comment("c-old", "Acme Old", "Old", "2026-11-01T09:00:00Z"))
+    new = yt_thread(yt_comment("c-new", "Acme Reader", "New", "2026-11-26T09:00:00Z"))
+    late = yt_thread(yt_comment("c-late", "Acme Reader", "Late", "2026-11-25T09:00:00Z"))
+    routes = list_routes()
+    routes[("GET", f"{YT}/commentThreads")] = [
+        Resp(200, {"items": [old, new], "nextPageToken": "P2"}), Resp(200, {"items": [late, old], "nextPageToken": "P3"}),
+        Resp(200, {"items": [old], "nextPageToken": "P4"})]
+    http, found, notes, ok = scan(root, routes)
+    assert ok and [c["comment_id"] for c in found] == ["c-new", "c-late"]
+    assert [p.get("pageToken") for p in youtube_calls(http, "commentThreads")] == [None, "P2", "P3"]
+    assert "youtube: 5 quota units used" in notes
+
+
+def test_channel_scan_paging_is_bounded(root):
+    routes = list_routes()
+    routes[("GET", f"{YT}/commentThreads")] = Resp(200, {"nextPageToken": "again", "items": [
+        yt_thread(yt_comment("c-ours", "Us", "x", "2026-11-26T09:00:00Z", channel=ME))]})
+    http, found, notes, ok = scan(root, routes)
+    assert not ok and found == []
+    assert len(youtube_calls(http, "commentThreads")) == comments.MAX_PAGES
+    assert any("more than 20 pages" in n for n in notes) and "youtube: 21 quota units used" in notes
+
+
+def test_quiet_channel_costs_two_units(root):
+    routes = list_routes()
+    routes[("GET", f"{YT}/commentThreads")] = Resp(200, {"items": []})
+    http, found, notes, ok = scan(root, routes)
+    assert ok and found == [] and youtube_calls(http, "videos") == []
+    assert "youtube: 2 quota units used" in notes
+
+
+def test_public_videos_asks_for_fifty_ids_a_call(root):
+    http = FakeHTTP({("GET", f"{YT}/videos"): Resp(200, {"items": []})})
+    client = comments.YouTube(comments.Context(root=root, cfg=comments.load_config(root), env=ENV, http=http, now=NOW))
+    client.public_videos({f"v{i}" for i in range(51)})
+    assert [len(p["id"].split(",")) for p in youtube_calls(http, "videos")] == [50, 1]
+
+
+def test_list_always_redacts_in_github_actions(root, capsys):
+    out = root / "found.json"
+    assert comments.main(["list", "--out", str(out)], env={**ENV, "GITHUB_ACTIONS": "true"},
+                         http=FakeHTTP(list_routes()), root=root, now=NOW) == 0
+    found = json.loads(out.read_text())
+    assert found and all(set(c) == {"channel", "post_key", "post_url", "comment_id", "at"} for c in found)
+    assert "Acme Reader" not in capsys.readouterr().out
 
 
 def write_replies(root, items):

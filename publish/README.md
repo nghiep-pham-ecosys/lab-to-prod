@@ -247,14 +247,14 @@ How to run it (the main session, after the author's approval of the copy):
 
 ## Comments
 
-`comments.py` lists the comments on our YouTube videos and Facebook Page posts that we have not answered yet, and
-posts the replies the author approved. LinkedIn and X comments are read and answered by hand in the browser. The daily
-flow is one approval a day:
+`comments.py` lists the comments on every public video of our YouTube channel and on our Facebook Page posts that we
+have not answered yet, and posts the replies the author approved. LinkedIn and X comments are read and answered by hand
+in the browser. The daily flow is one approval a day:
 
 1. The main session runs the `comments` workflow (`.github/workflows/comments.yml`, started by hand only) in `list`
    mode. The job summary and the artifact `comments-list` hold only the channel, post URL, comment id and time
    (`--redact`).
-2. It reads each comment on the platform itself (post URL plus comment id), drafts one reply per comment and asks
+2. It reads each comment in private (see "Read the text in private" below), drafts one reply per comment and asks
    the author. Nothing is posted before his yes. A reply never names or quotes the commenter: the reply text
    is public in the run log.
 3. It runs the workflow in `reply` mode with the approved replies as a JSON string.
@@ -277,8 +277,11 @@ uv run --with-requirements tools/requirements.txt python -m publish.comments lis
 uv run --with-requirements tools/requirements.txt python -m publish.comments reply --file replies.json
 ```
 
-- **Which posts.** The `youtube` and `facebook` entries of `published.json` (merged with the `publish-state` branch
-  in the workflow, read only) that are public and at most `--post-days` old (default 60).
+- **Which posts.** YouTube: every video of the channel, old or new, in one scan (`commentThreads.list` with
+  `allThreadsRelatedToChannelId`), so the daily videos outside `published.json` are covered. Such a video has the post key
+  `video:<video id>`. Comments on unlisted or private videos are left out and only counted, because their links must not
+  reach a public log. Facebook: the `facebook` entries of `published.json` (merged with the `publish-state` branch in
+  the workflow, read only) that are public and at most `--post-days` old (default 60).
 - **Which comments.** Top-level comments from the last `--days` days (default 7), not written by us, without a
   reply from our own channel (YouTube) or Page (Facebook). YouTube answers only top-level comments. Output, one entry
   per comment: `channel`, `post_key`, `post_url`, `comment_id`, `author`, `text`, `at` (UTC).
@@ -287,13 +290,25 @@ uv run --with-requirements tools/requirements.txt python -m publish.comments rep
 - **Refused scope.** Facebook replies need `pages_manage_engagement` (with `pages_read_user_content`). A Page token
   made before 27 Nov 2026 lacks it, so every Facebook reply is `refused` until the author renews the token
   (`docs/setup.md`, section 4, steps 3 and 6). YouTube uses `youtube.force-ssl`, already in the token.
-- **Quota.** YouTube: 1 unit per `commentThreads.list`, `comments.list` and `channels.list` call, 50 per
-  `comments.insert`. The run prints the units used.
+- **Quota.** YouTube: 1 unit per `commentThreads.list` (100 comments a page, at most 20 pages, then the run fails),
+  `comments.list`, `channels.list` and `videos.list` call, 50 per `comments.insert`. A quiet day costs 2 or 3 units. The run
+  prints the units used.
 - **Log.** Every reply (channel, comment id, status, reply id, text) goes to the job summary and to the artifact
   `comments-reply`. The `PAUSE` file stops a reply run before any call.
 - **Public logs.** This repository is public, so its run logs and artifacts are too. Names and comment text are
   left out of the summary, stdout and artifacts (`--redact`, always on in the workflow); the author reads them on
-  the post itself. Never drop `--redact` from the workflow.
+  the post itself. Never drop `--redact` from the workflow. `list` also redacts by itself when `GITHUB_ACTIONS` is set.
+- **Read the text in private.** Two ways, neither through GitHub Actions:
+  1. In the browser, signed in as the channel: open `post_url` with `&lc=<comment_id>` added (`?lc=` on a
+     `/shorts/` link) to land on the comment, or read the Comments page of YouTube Studio. For Facebook open `post_url`.
+     This needs no token. The `lc` parameter is not in the API documentation; if it stops working, use Studio.
+  2. On the author's own machine, with the `YT_*` secrets already in the environment of that shell: run `list` without
+     `--redact` and with `--out` pointing outside this repository. The output holds names and text, so delete the file
+     after the replies are posted, and never commit it or paste it into an issue or pull request.
+
+```bash
+uv run --with-requirements tools/requirements.txt python -m publish.comments list --channel youtube --days 7 --out "$HOME/comments-private.json"
+```
 
 ## Follow-up comments
 
