@@ -69,6 +69,7 @@ explicit yes to the final text. `tools/validate.py` fails a chapter when:
 - a file has CR characters (Windows line endings), or the `stories` folder or a file in it is a symbolic link;
 - the folder holds another file, or the front matter has other keys;
 - the dates of a correction break the rules below;
+- `approval.yaml` has a key other than `approved`, `correction` and `digest`;
 - accented letters are not in Unicode NFC form (the web fonts hold the composed letters).
 
 ### Corrections
@@ -100,7 +101,11 @@ A later correction replaces both dates. The page shows "Updated ..." or "Cập n
 - `updated` before the `date` of the same file;
 - `correction` before `approved`, or after the newest `updated`.
 
-It does not see that a published text changed: a new digest without the two dates passes. The reviewer checks that.
+`updated` is the day the correction is merged, so the check fails before that day.
+
+The validator has no history, so the reviewer checks two things: a published text that changed has both dates, and a
+later correction moved both. One case has no format yet: changing a language that is not live while the other one is.
+Wait until both are live, then correct it.
 
 **A chapter is always merged by hand.** `automerge.yml` stops with an error when its pull request touches
 `blog/src/content/stories/`.

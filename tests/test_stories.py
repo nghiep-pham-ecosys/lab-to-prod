@@ -130,6 +130,8 @@ def test_the_newest_updated_date_limits_the_correction(chapter):
     ("soon", "2026-01-09", "updated must be"),
     ("", "2026-01-09", "updated must be"),
     ("2026-01-10 10:00:00", "2026-01-09", "updated must be"),
+    ('"2026-01-10"', "2026-01-09", "updated must be"),
+    ("2026-01-10", '"2026-01-09"', "correction must be"),
     ("2026-01-10", "soon", "correction must be"),
     ("2026-01-10", "", "correction must be"),
     ("2026-01-10", "2026-01-09 10:00:00", "correction must be"),
@@ -142,6 +144,13 @@ def test_the_newest_updated_date_limits_the_correction(chapter):
 def test_a_wrong_correction_fails(chapter, updated, correction, message):
     correct(chapter, updated, correction)
     assert any(message in e for e in errors(chapter))
+
+
+@pytest.mark.parametrize("line", ["corrected: 2026-01-09", "note: x", "2026: x"])
+def test_an_unknown_approval_key_fails(chapter, line):
+    path = chapter / "approval.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
+    assert [e for e in errors(chapter) if f"unknown key {line.split(':')[0]};" in e]
 
 
 def test_a_corrected_text_still_needs_its_digest_and_first_approval(chapter):

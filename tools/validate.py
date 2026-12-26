@@ -636,6 +636,7 @@ def article_files(root: Path, week: str | None = None) -> list[Path]:
 STORY_TEXTS = ("en.md", "vi.md")
 STORY_APPROVAL = "approval.yaml"
 STORY_KEYS = {"title", "description", "date"}
+STORY_APPROVAL_KEYS = {"approved", "correction", "digest"}
 STORY_UPDATED = "updated"  # optional: the day of the newest correction of this language
 # The limits of the `stories` schema in blog/src/content.config.ts; a test compares the two.
 STORY_LIMITS = {"title": (1, 70), "description": (50, 160)}
@@ -720,6 +721,8 @@ def check_story(folder: Path, rep: Report, today: dt.date) -> None:
         rep.error(path, f"cannot read the approval: {exc}")
         return
     approval = approval if isinstance(approval, dict) else {}
+    if unknown := sorted(str(k) for k in set(approval) - STORY_APPROVAL_KEYS):
+        rep.error(path, f"unknown key {', '.join(unknown)}; allowed: {', '.join(sorted(STORY_APPROVAL_KEYS))}")
     approved = approval.get("approved")
     if type(approved) is not dt.date:
         rep.error(path, "approved must be the approval date, YYYY-MM-DD")
