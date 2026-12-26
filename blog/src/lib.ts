@@ -27,7 +27,7 @@ export const fmtStoryDate = (d: Date, lang: Lang) =>
 /** The footer line of story pages. The rest of the blog is CC BY 4.0 (LICENSE-content). */
 export const storyRights: Record<Lang, string> = {
   en: 'Story text: all rights reserved.',
-  vi: 'Nội dung truyện: giữ toàn quyền.',
+  vi: 'Nội dung chuyện kể: giữ toàn quyền.',
 };
 
 /** Site path of a chapter: English at /stories/<slug>/, Vietnamese at /stories/<slug>/vi/. */
