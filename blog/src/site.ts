@@ -13,4 +13,7 @@ export const SITE = {
   goatcounter: '', // GoatCounter site code, e.g. "labtoprod"; no script is loaded while empty
   searchConsole: '', // Google Search Console verification token
   timezone: 'Asia/Ho_Chi_Minh',
+  // Long bilingual essays (docs/stories.md). listed is the one switch of the section: while it is false, a chapter
+  // page exists from its date but nothing links to it (menu, home page, RSS, sitemap) and it has noindex.
+  stories: { listed: false, title: { en: 'Stories', vi: 'Chuyện kể' } },
 };

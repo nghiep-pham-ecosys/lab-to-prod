@@ -1,0 +1,19 @@
+---
+import type { Chapter } from '../content';
+import { fmtStoryDate, storyPath, url, type Lang } from '../lib';
+
+interface Props { chapters: Chapter[]; langs: Lang[] }
+const { chapters, langs } = Astro.props;
+---
+<ul class="entries">
+  {chapters.map((c) => langs.map((lang) => {
+    const story = c[lang];
+    return story && (
+      <li lang={lang}>
+        <div class="meta"><time datetime={story.data.date.toISOString().slice(0, 10)}>{fmtStoryDate(story.data.date, lang)}</time></div>
+        <a class="title" href={url(storyPath(c.slug, lang))} hreflang={lang}>{story.data.title}</a>
+        <p>{story.data.description}</p>
+      </li>
+    );
+  }))}
+</ul>

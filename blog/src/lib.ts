@@ -18,6 +18,15 @@ export const isLive = (date: Date) => isLiveDay(date.toISOString().slice(0, 10))
 export const fmtDate = (d: Date) =>
   d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+export type Lang = 'en' | 'vi';
+
+/** A story's date, written the way its language writes it: 4 January 2026, 4 tháng 1, 2026. */
+export const fmtStoryDate = (d: Date, lang: Lang) =>
+  d.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Site path of a chapter: English at /stories/<slug>/, Vietnamese at /stories/<slug>/vi/. */
+export const storyPath = (slug: string, lang: Lang) => `/stories/${slug}/${lang === 'vi' ? 'vi/' : ''}`;
+
 type SeriesInfo = { name: string; pillar: string; kind: 'post' | 'blog' };
 const calendar = YAML.parse(fs.readFileSync(path.join(repoRoot, 'content/calendar.yaml'), 'utf8'));
 export const SERIES: Record<string, SeriesInfo> = calendar.series;

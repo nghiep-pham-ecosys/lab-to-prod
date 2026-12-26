@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import Wordmark from '../components/Wordmark.astro';
 import { SITE } from '../site';
-import { BRAND, abs, themeCss, url } from '../lib';
+import { BRAND, abs, themeCss, url, type Lang } from '../lib';
 
 interface Props {
   title?: string;
@@ -12,18 +12,22 @@ interface Props {
   type?: 'website' | 'article';
   published?: Date;
   jsonLd?: Record<string, unknown>;
-  noindex?: boolean; // keep the page out of search results (a note before its day)
+  noindex?: boolean; // keep the page out of search results (a note before its day, an unlisted story)
+  lang?: Lang; // language of the page content; the menu and footer stay English
+  alternates?: { lang: Lang; path: string }[]; // every language version of this page, itself included
 }
-const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd, noindex = false } = Astro.props;
+const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd, noindex = false, lang = 'en', alternates = [] } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.short}` : `${SITE.title} — AI engineering, ML and climate notes`;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const ogImage = abs(image, Astro.site);
 const nav = [['/notes/', 'Notes'], ['/posts/', 'Articles'], ['/series/', 'Series'], ['/about/', 'About']];
+if (SITE.stories.listed) nav.splice(2, 0, ['/stories/', SITE.stories.title.en]);
+const chromeLang = lang === 'en' ? undefined : 'en';
 const here = Astro.url.pathname;
 const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts.body}';--mono:'${BRAND.fonts.mono}'}`;
 ---
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -32,6 +36,7 @@ const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts
     <meta name="author" content={SITE.author} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={abs(a.path, Astro.site)} />)}
     <link rel="alternate" type="application/rss+xml" title={SITE.title} href={url('/rss.xml')} />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
     <link rel="icon" type="image/png" href={url('/favicon.png')} />
@@ -53,7 +58,7 @@ const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts
     )}
   </head>
   <body class={BRAND.style.texture === 'honeycomb' ? 'honeycomb' : undefined}>
-    <header class="site">
+    <header class="site" lang={chromeLang}>
       <div class="wrap">
         <a class="home" href={url('/')} aria-label={`${SITE.title}, home`}><Wordmark /></a>
         <nav class="main" aria-label="Main">
@@ -64,7 +69,7 @@ const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts
       </div>
     </header>
     <main><div class="wrap"><slot /></div></main>
-    <footer class="site">
+    <footer class="site" lang={chromeLang}>
       <div class="wrap">
         <span>© 2026 {SITE.author}. Writing CC BY 4.0, code MIT. Views are my own.</span>
         <span>

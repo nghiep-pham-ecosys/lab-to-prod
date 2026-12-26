@@ -121,6 +121,8 @@ This only counts whether a backing exists; whether the source supports the claim
 Saturday long articles are not post folders: they live in `blog/src/content/posts/`.
 From 2026-W48 on, an article's front matter also has `work:`, the same ids as its calendar item.
 
+Stories (long bilingual essays) are not posts either: see `docs/stories.md`.
+
 ## Checking
 
 ```bash

@@ -92,4 +92,15 @@ const notes = defineCollection({
   }),
 });
 
-export const collections = { posts, notes };
+// Long essays in two languages: stories/<slug>/en.md and vi.md. tools/validate.py checks the pair and its
+// approval.yaml (docs/stories.md).
+const stories = defineCollection({
+  loader: glob({ pattern: '*/{en,vi}.md', base: './src/content/stories' }),
+  schema: z.object({
+    title: z.string().min(1).max(70), // the same limits as STORY_LIMITS in tools/validate.py
+    description: z.string().min(50).max(160),
+    date: z.coerce.date(),
+  }).strict(),
+});
+
+export const collections = { posts, notes, stories };

@@ -10,7 +10,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "node scripts/check-dist.mjs"
+    "check": "node scripts/check-dist.mjs",
+    "check:stories": "node scripts/check-stories.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",

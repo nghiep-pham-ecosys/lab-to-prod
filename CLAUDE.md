@@ -2,7 +2,7 @@
 
 Public repository. Everything here is read by recruiters, engineers and strangers.
 Display name: **Nghiep Pham · Lab to Prod**. Tagline: *AI engineering, ML and climate — notes
-from a chemist turned AI engineer.* All published text is in English.
+from a chemist turned AI engineer.* All published text is in English, except the Vietnamese version of a story.
 
 ## Hard rules (never break)
 
@@ -111,6 +111,8 @@ metrics/report.py                tables for the weekly report
 reports/                         one report per week
 docs/operations.md               switches, workflows, going live, incident steps
 blog/                            Astro site; articles in blog/src/content/posts/, see blog/README.md
+blog/src/content/stories/<slug>/ long essays, en.md + vi.md + approval.yaml (only after the author's yes); outside the
+                                 post pipeline and its content rules, unlisted by default; see docs/stories.md
 ```
 
 

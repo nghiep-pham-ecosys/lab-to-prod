@@ -1,12 +1,14 @@
 ---
 import Base from '../layouts/Base.astro';
 import Entries from '../components/Entries.astro';
+import StoryList from '../components/StoryList.astro';
 import { SITE } from '../site';
 import { url } from '../lib';
-import { liveNotes, livePosts } from '../content';
+import { liveNotes, livePosts, liveStories } from '../content';
 
 const posts = await livePosts();
 const notes = await liveNotes();
+const stories = SITE.stories.listed ? (await liveStories()).filter((c) => c.en) : [];
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Blog',
@@ -36,4 +38,11 @@ const jsonLd = {
   <h2>Latest notes</h2>
   <Entries items={notes.slice(0, 5)} kind="notes" empty="Daily notes start on Monday 16 November 2026." />
   {notes.length > 5 && <p class="more"><a href={url('/notes/')}>All notes</a></p>}
+  {stories.length > 0 && (
+    <>
+      <h2>{SITE.stories.title.en}</h2>
+      <StoryList chapters={stories.slice(0, 3)} langs={['en']} />
+      <p class="more"><a href={url('/stories/')}>All stories</a></p>
+    </>
+  )}
 </Base>

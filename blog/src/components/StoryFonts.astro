@@ -1,0 +1,20 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import { BRAND, url } from '../lib';
+
+// The fonts in public/fonts/ are Latin subsets. These faces add the Vietnamese letters to the same families, so a
+// Vietnamese word does not mix two typefaces. The range must match the files (docs/stories.md, "Fonts").
+const range = 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+1EA0-1EF9,U+20AB';
+// A browser combines two faces of a family only when their weight ranges are equal, so the range comes from global.css.
+const globalCss = fs.readFileSync(path.resolve('src/styles/global.css'), 'utf8');
+const weight = (font: string) => {
+  const found = globalCss.match(new RegExp(`font-family: '${font}';[^}]*font-weight: (\\d+ \\d+);`))?.[1];
+  if (!found) throw new Error(`no @font-face with a weight range for ${font} in global.css`);
+  return found;
+};
+const css = [...new Set(Object.values(BRAND.fonts))]
+  .map((f) => `@font-face{font-family:'${f}';src:url('${url(`/fonts/${f}-vi.woff2`)}') format('woff2');font-weight:${weight(f)};font-display:swap;unicode-range:${range}}`)
+  .join('');
+---
+<style is:inline set:html={css}></style>
