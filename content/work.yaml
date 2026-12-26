@@ -377,3 +377,18 @@ entries:
     what: >-
       The context warning's default threshold moves from 150k to 400k tokens (then 450k, 500k, ...), with a test for
       the new default.
+  - id: nms-line-reads-gate
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/156
+    merged: 2026-12-25
+    what: >-
+      A gate check per narration line of a cloned voice: it fails a line that was read twice (the words the recogniser
+      heard hold the text two times and the audio is at least 1.3x the expected length) or that is far too long (over
+      2.5x and at least 1.5 s over); on six finished videos it flagged one real 22 s silence and nothing else.
+  - id: ecosys-day-list-lock
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/198
+    merged: 2026-12-23
+    what: >-
+      A command appends one line to a task list that two agent sessions share: an exclusive flock on a sibling file, a
+      fresh read inside the lock and an atomic os.replace; a test with the lock off shows that lines are lost.

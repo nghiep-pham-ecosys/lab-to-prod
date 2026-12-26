@@ -1,0 +1,7 @@
+normal      1.09x expected  -> ok
+slow        2.25x expected  -> ok
+read twice  2.01x expected  -> read twice
+silence     6.09x expected  -> too long
+length alone, limit 2.5x: ['silence']
+length alone, limit 1.9x: ['slow', 'read twice', 'silence']
+length and words:         ['read twice', 'silence']
