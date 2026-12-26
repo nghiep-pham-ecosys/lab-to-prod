@@ -61,7 +61,7 @@ os.replace protects readers from half a file. It does not stop a writer from sav
 
 Two of my AI coding sessions share one to-do list for the day. If both save it at the same moment, one can wipe out the line the other just added.
 
-I tried the problem in a small test: 12 programs, each adding one line to the same file. Only 1 line survived. Each had read the old list, added its own line and saved over the others.
+I forced the worst case in a toy example: 12 programs all read the same file, then each adds one line and saves over the others. Only 1 line survived.
 
 The fix is to take turns. Each program waits for its turn, reads the newest list, adds its line and saves. Then all 12 lines were there.
 

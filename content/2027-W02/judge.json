@@ -1,0 +1,141 @@
+{
+  "week": "2027-W02",
+  "judged_at": "2026-12-26T05:04:10+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2027-01-11-sim-p8": {
+      "sha256": "9ef7405c3f0d1959aa7fd383b5f9a96efa48b009847cc47df7ce79a84dd62fbd",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Third round, full text judged again. Work: process-sim-lab PR 33 (view and diff read in round 1). shortcut.py matches shortcut.expected. The test-case sentence is now split and clear, and its 95 % and 98 % match the merged test inputs. 9.5 to 15.0 stages, 30 % and 15 % hold from the rounded and the unrounded numbers. Channels, card, alt text, fact-check.md and x-schedule.md agree. Nothing wrong found in the text. Sources stay at 4: Wikipedia is secondary and covers only Fenske, and the InformIT page names the book but not the numbers; the stage counts come from the script. A primary paper would raise it.",
+      "format": {
+        "linkedin": {
+          "words": 259,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 109,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            240
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "shortcut.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-13-ai-eng-p15": {
+      "sha256": "3edafec4d225f809b32e9535a74a1bbea56e52ffc83feccc02f69d212fa691c7",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 5.0,
+      "notes": "Third round, full text judged again. Work: nghiep-motion-studio PR 156 (view and diff read in round 1). line_reads.py matches line_reads.expected. 'It flagged no double reading there. The tests for that rule use synthetic lines.' is exactly what the PR and tests/test_reads.py show. All limits, ranges and counts match the PR text, docs/spec.md and reads.py. The X text is correct and within 280 characters. Channels, card, alt text, fact-check.md and x-schedule.md agree. Nothing wrong found.",
+      "format": {
+        "linkedin": {
+          "words": 258,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 102,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            275
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 1,
+          "scripts": [
+            "line_reads.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-15-cloud-p10": {
+      "sha256": "6629844f281c62385f9045247a694ea1be4febe4dffeff228e7063b0b9c2cc51",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 5,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 5.0,
+      "notes": "Second round, full text judged again. Work: ecosys PR 198 and issue 194 (read in round 1). append_race.py matches append_race.expected again (1, 1 and 12 of 12). Facebook now says toy example and that the worst case was forced, which matches the barrier in the script. The lock, the fresh read, os.replace, the test without the lock and the advisory limit are all in the change or the cited docs. Channels, card, alt text, fact-check.md and x-schedule.md agree. Nothing wrong found.",
+      "format": {
+        "linkedin": {
+          "words": 263,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 101,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            260
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "append_race.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    }
+  }
+}

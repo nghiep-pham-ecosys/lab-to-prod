@@ -33,15 +33,15 @@ Fenske gives the fewest stages, 4.38. It assumes total reflux: all the condensed
 
 Underwood gives the least reflux, R_min = 0.666, where R is the liquid sent back per unit of distillate. Running there would take infinitely many stages.
 
-Gilliland's correlation fills the space between them. For the test case, benzene, toluene and cumene from Wankat's Separation Process Engineering, it gives:
+Gilliland's correlation fills the space between them. The test case is benzene, toluene and cumene from Wankat's Separation Process Engineering, with 95% of the toluene sent up and 98% of the cumene sent down. It needs:
 
 R = 1.05 R_min: 15.0 stages
 R = 1.5 R_min: 9.5 stages
 R = 3 R_min: 6.5 stages
 
-Going from 1.5 down to 1.05 times R_min cuts the reflux by 30% and adds 57% to the stage count. The vapour to condense drops by only 15%, because it scales with R + 1.
+Going from 1.5 down to 1.05 times R_min cuts the reflux by 30%, but the column grows from 9.5 to 15.0 stages. The vapour to condense drops by only 15%, because it scales with R + 1.
 
-Left out: costs and stage efficiency. The method also assumes constant relative volatilities, so I read N as a first estimate, not a design.
+Left out: costs and stage efficiency. The method also assumes constant relative volatilities, so I read the stage count as a first estimate, not a design.
 
 The lesson: a minimum shows where the wall is, not where to stand. Compute both limits, then read the curve between them.
 
@@ -59,11 +59,11 @@ The other limit, minimum reflux, needs infinite stages. In between: 15.0 stages 
 
 ## facebook
 
-A distillation column separates liquids by boiling, over and over, on a stack of stages. My small simulator says one mixture needs at least 4.38 stages. But a column running at that limit makes no product at all: everything it condenses is sent back down.
+A distillation column separates liquids by boiling, over and over, on a stack of stages. My small simulator says one mixture, split to a set purity, needs at least 4.38 stages. But a column running at that limit makes no product at all: everything it condenses is sent back down.
 
 There is a second limit. Send back as little liquid as possible, and the column would have to be endlessly tall.
 
-Every real column sits between the two. In my example, sending back 30% less liquid costs 57% more stages.
+Every real column sits between the two. In my example, sending back 30% less liquid takes 15.0 stages instead of 9.5.
 
 The lesson: a minimum shows you where the wall is, not where to stand.
 
@@ -75,7 +75,7 @@ Part 8 of my Simulation notes.
 
 process-sim-lab pull request 33 adds a shortcut column. Fenske: the fewest stages, 4.38, at total reflux. Underwood: the least reflux, R_min = 0.666, which would take infinitely many stages. Gilliland's correlation fills the space between.
 
-The test case (benzene, toluene, cumene, from Wankat's Separation Process Engineering): 15.0 stages at 1.05 R_min, 11.8 at 1.2, 9.5 at 1.5 and 6.5 at 3. From 1.5 down to 1.05 R_min the reflux falls 30%, the stages rise 57%, and the vapour to condense falls only 15%, because it scales with R + 1.
+The test case (benzene, toluene, cumene, from Wankat's Separation Process Engineering): 15.0 stages at 1.05 R_min, 11.8 at 1.2, 9.5 at 1.5 and 6.5 at 3. From 1.5 down to 1.05 R_min the reflux falls 30%, the stages rise from 9.5 to 15.0, and the vapour to condense falls only 15%, because it scales with R + 1.
 
 Left out: costs and stage efficiency; relative volatilities are constant.
 

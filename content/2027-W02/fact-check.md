@@ -20,7 +20,7 @@ Antoine and LMTD, recycle, float limits and drum sizing.
 | At minimum reflux the column needs infinitely many stages | Done work | module: at R close to R_min "infinitely many stages"; test: Y(0) = 1, so N = (N_min + Y) / (1 - Y) diverges |
 | The test case is benzene, toluene and cumene from Wankat's Separation Process Engineering | Done work + Sourced (book named, pages not read) | test docstring: "5th ed., Examples 7-1 and 7-2"; the InformIT page confirms the 5th edition by Wankat and its chapter "Approximate Shortcut Methods for Multicomponent Distillation" |
 | 15.0, 11.8, 9.5 and 6.5 stages at 1.05, 1.2, 1.5 and 3 times R_min | Ran | `shortcut.py`; the merged `shortcut_column` with the same inputs and `reflux_factor` gives 14.974, 11.836, 9.547 and 6.504. These four are computed for this post; the book does not print them |
-| From 1.5 to 1.05 R_min: reflux -30 %, stages +57 %, vapour to condense -15 % | Ran | `shortcut.py`, last line |
+| From 1.5 to 1.05 R_min: reflux -30 %, stages 9.5 to 15.0, vapour to condense -15 % | Ran | `shortcut.py`, the 1.05 and 1.50 lines and the last line |
 | The vapour to condense scales with R + 1 | Common knowledge | balance around a total condenser: V = L + D = (R + 1) D, with D fixed by the recoveries |
 | Left out: costs and stage efficiency; constant relative volatilities | Done work | module docstring: "constant relative volatilities and constant molar overflow", "N count equilibrium stages" |
 | Facebook: "endlessly tall", "every real column sits between the two" | Common knowledge | plain words for the two limits above |
@@ -43,12 +43,12 @@ Work: `nms-line-reads-gate` (nghiep-motion-studio PR #156, 2200712, merged 2026-
 | Read twice: the words heard hold the line two times and the audio is at least 1.3x | Done work | `MIN_TWICE_RATIO = 1.3`, `holds_twice()` |
 | No second recogniser run | Done work | PR body: "so there is no second recogniser run" |
 | Six finished videos, 1,315 lines and cues, one flag (the real silence), no false alarm | Done work | PR body: "no false alarm; one hit, the real 22 s silence" |
-| Those videos had no double reading to find; the rule is tested on synthetic lines | Done work | one hit only, the silence; `tests/test_reads.py`: "Synthetic lines only, no model." |
+| It flagged no double reading in those videos; the tests for the rule use synthetic lines | Done work | one hit only, the silence; `tests/test_reads.py`: "Synthetic lines only, no model." |
 | The gate names the failing line (Facebook) | Done work | PR body: "It names the failing lines, so only those are voiced again" |
 | A single limit cannot split overlapping ranges | Ran | `line_reads.py`, toy lines: the 2.5x limit misses the double reading, 1.9x also flags a good slow line, length and words find both faults only |
 
 Cut or softened: how often the voice does this (not measured); the similarity limit of 80 % for a heard copy; the
-rewording step after a failure. "Had no double reading to find" rests on the check's own result, not on a listener.
+rewording step after a failure. "Flagged no double reading" rests on the check's own result, not on a listener.
 
 ## 2027-01-15-cloud-p10 (Atomic writes, 11 lost lines)
 

@@ -43,7 +43,7 @@ Read twice: the words a speech recogniser heard hold the line two times, and the
 
 The recogniser already runs for the subtitle check, so there is no second run.
 
-On six finished videos (1,315 lines and cues) it raised one flag, the real silence, and no false alarm. Those videos had no double reading to find; that rule is tested on synthetic lines.
+On six finished videos (1,315 lines and cues) it raised one flag, the real silence, and no false alarm. It flagged no double reading there. The tests for that rule use synthetic lines.
 
 The lesson: put good and bad cases on the same axis before you pick a threshold. If they overlap, add a second signal.
 
@@ -57,7 +57,7 @@ Part 15 of my AI Engineering notes.
 
 22 seconds of dead air sat in a finished video, and my quality gate passed it.
 
-A length limit finds silence, but not a line the cloned voice read twice: good lines run up to 2.39x the expected length, double ones from 1.94x. So the gate also checks the words heard.
+A length limit finds silence, but can miss a line the cloned voice read twice: good lines run up to 2.39x the expected length, double ones start at 1.94x. So the gate also checks the words heard.
 
 ## facebook
 

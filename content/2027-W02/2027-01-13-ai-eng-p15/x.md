@@ -5,4 +5,4 @@
 
 22 seconds of dead air sat in a finished video, and my quality gate passed it.
 
-A length limit finds silence, but not a line the cloned voice read twice: good lines run up to 2.39x the expected length, double ones from 1.94x. So the gate also checks the words heard.
+A length limit finds silence, but can miss a line the cloned voice read twice: good lines run up to 2.39x the expected length, double ones start at 1.94x. So the gate also checks the words heard.
