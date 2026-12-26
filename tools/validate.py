@@ -636,6 +636,7 @@ def article_files(root: Path, week: str | None = None) -> list[Path]:
 STORY_TEXTS = ("en.md", "vi.md")
 STORY_APPROVAL = "approval.yaml"
 STORY_KEYS = {"title", "description", "date"}
+STORY_UPDATED = "updated"  # optional: the day of the newest correction of this language
 # The limits of the `stories` schema in blog/src/content.config.ts; a test compares the two.
 STORY_LIMITS = {"title": (1, 70), "description": (50, 160)}
 
@@ -663,6 +664,8 @@ def check_story(folder: Path, rep: Report, today: dt.date) -> None:
         if path.name not in known or path.is_symlink() or not path.is_file():
             rep.error(path, f"a chapter folder holds only the files {', '.join(sorted(known))}")
     dates: list[dt.date] = []
+    updates: list[dt.date] = []
+    corrected = False  # a language has the key, valid or not
     complete = True
     for name in STORY_TEXTS:
         path = folder / name
@@ -678,8 +681,9 @@ def check_story(folder: Path, rep: Report, today: dt.date) -> None:
         except (ValueError, yaml.YAMLError) as exc:
             rep.error(path, str(exc))
             continue
-        if set(meta) != STORY_KEYS:
-            rep.error(path, f"front matter must have exactly the keys {', '.join(sorted(STORY_KEYS))}")
+        if set(meta) - {STORY_UPDATED} != STORY_KEYS:
+            rep.error(path, f"front matter must have exactly the keys {', '.join(sorted(STORY_KEYS))}, "
+                            f"and {STORY_UPDATED} after a correction")
         for key, (low, high) in STORY_LIMITS.items():
             value = meta.get(key)
             if not isinstance(value, str):
@@ -694,6 +698,17 @@ def check_story(folder: Path, rep: Report, today: dt.date) -> None:
             dates.append(meta["date"])
         else:
             rep.error(path, "date must be YYYY-MM-DD")
+        if STORY_UPDATED in meta:
+            corrected = True
+            updated = meta[STORY_UPDATED]
+            if type(updated) is not dt.date:
+                rep.error(path, "updated must be the day of the correction, YYYY-MM-DD")
+            else:
+                updates.append(updated)
+                if updated > today:
+                    rep.error(path, f"updated {updated} is in the future")
+                if type(meta.get("date")) is dt.date and updated < meta["date"]:
+                    rep.error(path, f"updated {updated} is before the publish date {meta['date']}")
 
     path = folder / STORY_APPROVAL
     if not path.is_file():
@@ -713,6 +728,21 @@ def check_story(folder: Path, rep: Report, today: dt.date) -> None:
             rep.error(path, f"approved {approved} is in the future")
         if dates and approved > min(dates):
             rep.error(path, f"approved {approved} is after the publish date {min(dates)}")
+    if "correction" in approval:
+        correction = approval["correction"]
+        if not corrected:
+            rep.error(path, "correction needs updated: YYYY-MM-DD in the corrected language file")
+        if type(correction) is not dt.date:
+            rep.error(path, "correction must be the approval date of the newest correction, YYYY-MM-DD")
+        else:
+            if correction > today:
+                rep.error(path, f"correction {correction} is in the future")
+            if type(approved) is dt.date and correction < approved:
+                rep.error(path, f"correction {correction} is before the first approval {approved}")
+            if updates and correction > max(updates):
+                rep.error(path, f"correction {correction} is after the newest updated date {max(updates)}")
+    elif corrected:
+        rep.error(path, "a language has updated, so correction must be the approval date of that correction")
     if complete and str(approval.get("digest")) != story_digest(folder):
         rep.error(path, "digest does not match the text; changed text needs a new approval by the author")
 

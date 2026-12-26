@@ -24,6 +24,12 @@ export type Lang = 'en' | 'vi';
 export const fmtStoryDate = (d: Date, lang: Lang) =>
   d.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
+/** The footer line of story pages. The rest of the blog is CC BY 4.0 (LICENSE-content). */
+export const storyRights: Record<Lang, string> = {
+  en: 'Story text: all rights reserved.',
+  vi: 'Nội dung truyện: giữ toàn quyền.',
+};
+
 /** Site path of a chapter: English at /stories/<slug>/, Vietnamese at /stories/<slug>/vi/. */
 export const storyPath = (slug: string, lang: Lang) => `/stories/${slug}/${lang === 'vi' ? 'vi/' : ''}`;
 

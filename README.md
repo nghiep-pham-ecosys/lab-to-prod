@@ -20,6 +20,7 @@ No paid APIs are used. X posts are generated as files and scheduled by hand.
 
 ## Licence
 
-Code: MIT (`LICENSE`). Writing and images under `content/` and `blog/src/content/`: CC BY 4.0 (`LICENSE-content`).
+Code: MIT (`LICENSE`). Writing and images under `content/` and `blog/src/content/`: CC BY 4.0 (`LICENSE-content`), except
+`blog/src/content/stories/`: all rights reserved.
 
 Views are my own.

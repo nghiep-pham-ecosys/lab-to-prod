@@ -15,7 +15,7 @@ holds exactly three files:
 | `vi.md` | the Vietnamese text | `/stories/<slug>/vi/` |
 | `approval.yaml` | the author's approval of both texts | none |
 
-`en.md` and `vi.md` start with the same three keys, and no others:
+`en.md` and `vi.md` start with the same three keys, and no others except `updated` after a correction (below):
 
 ```yaml
 ---
@@ -31,6 +31,9 @@ the site has no page, title or link for that language. When both are live, each 
 
 **Warning: this repository is public.** The text of a chapter can be read on GitHub from the moment its branch is pushed,
 whatever its date. The date only decides when the page appears on the site.
+
+**Rights.** The text of the stories is all rights reserved; the rest of the blog stays CC BY 4.0. The footer of the
+chapter pages and of `/stories/` says so, and `LICENSE-content` names this folder as the exception.
 
 ### Links to a chapter
 
@@ -65,9 +68,39 @@ explicit yes to the final text. `tools/validate.py` fails a chapter when:
 - the title or description is not text, or is outside the limits above (the same as in `blog/src/content.config.ts`);
 - a file has CR characters (Windows line endings), or the `stories` folder or a file in it is a symbolic link;
 - the folder holds another file, or the front matter has other keys;
+- the dates of a correction break the rules below;
 - accented letters are not in Unicode NFC form (the web fonts hold the composed letters).
 
-A correction after the publish date is therefore refused for now: its approval would be later than the date.
+### Corrections
+
+A published chapter can be corrected. The correction needs its own approval by the author, and the page shows its day.
+
+1. Change the text and add `updated` to the front matter of each corrected language. `date` stays as it is.
+2. After the author's yes to the new text, add `correction` to `approval.yaml` and replace the digest. `approved` stays:
+   it is the first approval.
+
+```yaml
+# en.md
+date: 2030-01-31
+updated: 2030-02-10
+```
+
+```yaml
+# approval.yaml
+approved: 2030-01-30
+correction: 2030-02-09
+digest: <output of the command above, run again>
+```
+
+A later correction replaces both dates. The page shows "Updated ..." or "Cập nhật ..." next to the publish date and sets
+`dateModified`. Only `date` decides when a page appears. `tools/validate.py` refuses:
+
+- `updated` without `correction`, or `correction` without `updated`;
+- an `updated` or `correction` that is not a plain date or is in the future;
+- `updated` before the `date` of the same file;
+- `correction` before `approved`, or after the newest `updated`.
+
+It does not see that a published text changed: a new digest without the two dates passes. The reviewer checks that.
 
 **A chapter is always merged by hand.** `automerge.yml` stops with an error when its pull request touches
 `blog/src/content/stories/`.

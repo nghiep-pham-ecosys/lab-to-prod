@@ -53,10 +53,31 @@ try {
   for (const [f, data] of Object.entries(none)) need(data.equals(future[f]), `a chapter before its date changed ${f}`);
 
   // staggered-chapter: English is live, Vietnamese is not. check-dist.mjs asserts the rest.
-  const off = build(false, ['sample-chapter', 'staggered-chapter', 'future-chapter']);
+  // The Vietnamese sample is corrected and the English one is not; a correction does not bring a page forward.
+  const correct = (content) => {
+    for (const [file, day] of [['sample-chapter/vi.md', '2026-01-09'], ['staggered-chapter/vi.md', '2026-01-10']]) {
+      const f = path.join(content, 'stories', file);
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^(date: .*)$/m, `$1\nupdated: ${day}`));
+    }
+  };
+  const off = build(false, ['sample-chapter', 'staggered-chapter', 'future-chapter'], correct);
   for (const [f, data] of Object.entries(none)) need(data.equals(off[f] ?? Buffer.alloc(0)), `an unlisted chapter changed ${f}`);
   const vi = off['stories/sample-chapter/vi/index.html'].toString();
   need(vi.includes('Mỗi sáng') && vi.includes('5 tháng 1, 2026'), 'the Vietnamese page lost its text or its date format');
+  need(vi.includes('Cập nhật <time datetime="2026-01-09">9 tháng 1, 2026</time>'), 'the corrected page does not show its updated date');
+  need(vi.includes('"dateModified":"2026-01-09T00:00:00.000Z"'), 'the corrected page has no dateModified');
+  const en = off['stories/sample-chapter/index.html'].toString();
+  need(!/Updated|dateModified/.test(en), 'a page without a correction shows an updated date');
+  // Story text is all rights reserved; every other page keeps the CC BY line.
+  const footer = (html) => html.toString().match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? '';
+  const footers = (site) => {
+    for (const [f, data] of Object.entries(site).filter(([name]) => name.endsWith('.html'))) {
+      const rights = f.startsWith('stories/') ? (f.endsWith('/vi/index.html') ? 'giữ toàn quyền' : 'all rights reserved') : 'Writing CC BY 4.0';
+      need(footer(data).includes(rights), `${f}: the footer does not say "${rights}"`);
+      need(!f.startsWith('stories/') || !footer(data).includes('CC BY'), `${f}: the footer of a story page says CC BY`);
+    }
+  };
+  footers(off);
   // Both faces of a family need the same weight range, or the browser ignores one of them (docs/stories.md, "Fonts").
   const css = Object.entries(off).filter(([f]) => f.endsWith('.css')).map(([, data]) => data.toString()).join('');
   const added = [...vi.matchAll(/@font-face\{font-family:'(\w+)'[^}]*?font-weight:(\d+ \d+)/g)];
@@ -64,7 +85,7 @@ try {
   for (const [, font, weight] of added) {
     need(new RegExp(`@font-face\\{font-family:['"]?${font}['"]?;[^}]*font-weight:${weight}[;}]`).test(css), `${font}: weight range ${weight} differs from the site font`);
   }
-  need(off['stories/sample-chapter/index.html'].toString().includes('4 January 2026'), 'the English page lost its date format');
+  need(en.includes('4 January 2026'), 'the English page lost its date format');
 
   // Links. A story may link to a live story while the section is unlisted; nothing may link to a page that is not there
   // on the day of the link, today or later; and no other page may link to an unlisted story.
@@ -101,6 +122,8 @@ try {
 
   build(true, []);
   const on = build(true, ['sample-chapter', 'staggered-chapter', 'future-chapter']);
+  footers(on);
+  need(on['stories/index.html'], 'the stories index was not built');
   need(on['index.html'].includes('A sample chapter about a kettle'), 'a listed story is not on the home page');
   for (const [f, data] of Object.entries(on)) {
     if (/\.(html|xml)$/.test(f)) need(!/2099|not live yet|chưa tới ngày/.test(data.toString()), `text of a future version is in ${f}`);

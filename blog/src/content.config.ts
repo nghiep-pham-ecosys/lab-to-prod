@@ -100,6 +100,7 @@ const stories = defineCollection({
     title: z.string().min(1).max(70), // the same limits as STORY_LIMITS in tools/validate.py
     description: z.string().min(50).max(160),
     date: z.coerce.date(),
+    updated: z.coerce.date().optional(),
   }).strict(),
 });
 
