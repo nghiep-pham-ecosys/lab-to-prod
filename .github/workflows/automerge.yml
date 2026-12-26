@@ -9,6 +9,7 @@ name: automerge
 #   - gate 1: tools/validate.py passes, with every source link answering HTTP 200
 #   - gate 2: judge.json gives every post a mean of at least 4/5 with no score below 3,
 #             and the post has not changed since it was judged
+#   - a pull request that touches a story (docs/stories.md) is refused: a chapter always needs a manual merge
 #   - a post that fails is set back to draft (it waits for a manual review); the rest merge
 on:
   schedule:
@@ -51,6 +52,16 @@ jobs:
         env:
           BRANCH: ${{ steps.pr.outputs.branch }}
         run: git checkout "$BRANCH"
+      - name: Refuse stories
+        if: steps.pr.outputs.number != '' && steps.pr.outputs.week != ''
+        run: |
+          files=$(git diff --no-renames --name-only origin/main...HEAD -- blog/src/content/stories)
+          if [ -n "$files" ]; then
+            echo "$files"
+            echo "::error::automerge stopped: this pull request touches blog/src/content/stories/. A story chapter always needs a manual merge; nothing was merged or posted."
+            exit 1
+          fi
+        shell: bash -eo pipefail {0}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         if: steps.pr.outputs.number != '' && steps.pr.outputs.week != ''
         with:

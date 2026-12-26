@@ -1,10 +1,17 @@
-// Smoke test of the built site: run after `astro build`.
+// Smoke test of the built site: run after `astro build`. With stories in the repository it also builds and checks the
+// site as it will be on each later day that a story or an article appears, so a pull request fails now, not then.
+//   node scripts/check-dist.mjs          check dist/ and the later days
+//   node scripts/check-dist.mjs <dir>    check only this build (used for the later days)
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import YAML from 'yaml';
 import { isLiveDay, noteDay } from '../src/live.mjs';
+import { SITE } from '../src/site.ts';
 
-const dist = path.resolve('dist');
+const dist = path.resolve(process.argv[2] ?? 'dist');
 const base = '/lab-to-prod';
 const fail = [];
 const need = (cond, msg) => { if (!cond) fail.push(msg); };
@@ -42,7 +49,7 @@ for (const page of pages) {
   }
 }
 
-const articles = pages.filter((p) => /dist\/posts\/[^/]+\/index\.html$/.test(p));
+const articles = pages.filter((p) => /^posts\/[^/]+\/index\.html$/.test(path.relative(dist, p)));
 need(articles.length >= 1, 'no article page was built');
 for (const a of articles) {
   const html = fs.readFileSync(a, 'utf8');
@@ -96,8 +103,105 @@ for (const { id, image } of notes) {
   }
 }
 
+// Stories (docs/stories.md). A language of a chapter has no page and no trace on the site before its date. From its
+// date its page exists; while the section is unlisted (src/site.ts) the page has noindex and only pages of live stories
+// lead to it. Once listed, the stories index and the sitemap have it, and the RSS feed has the English one.
+const listed = SITE.stories.listed;
+const storiesRoot = path.resolve('src/content/stories');
+const chapters = fs.existsSync(storiesRoot) ? fs.readdirSync(storiesRoot).sort() : [];
+const texts = [...pages.map((p) => path.relative(dist, p)), 'rss.xml', ...fs.readdirSync(dist).filter((f) => /^sitemap-\d+\.xml$/.test(f))]
+  .map((rel) => ({ rel, text: read(rel) }));
+// A mention of exactly this page, with or without the last slash, as a link (also to a heading in it) or as text.
+const has = (text, link) => new RegExp(`${link.replace(/\/$/, '')}/?["'<#?]`).test(text);
+const storyDays = [];
+const expected = new Set(listed ? ['stories/index.html'] : []);
+let liveStoryPages = 0;
+for (const slug of chapters) {
+  const versions = ['en', 'vi'].map((lang) => {
+    const m = fs.readFileSync(path.join(storiesRoot, slug, `${lang}.md`), 'utf8').match(/^---\n([\s\S]*?)\n---\n/);
+    const day = String((m && YAML.parse(m[1]))?.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) {
+      console.error(`FAIL story ${slug}: cannot read the date of ${lang}.md (front matter with date: YYYY-MM-DD, no CR characters)`);
+      process.exit(1);
+    }
+    storyDays.push(day);
+    const dir = `stories/${slug}/${lang === 'vi' ? 'vi/' : ''}`;
+    return { lang, page: `${dir}index.html`, link: `${base}/${dir}`, live: isLiveDay(day) };
+  });
+  for (const { lang, page, link, live } of versions) {
+    const other = versions.find((v) => v.lang !== lang);
+    if (!live) {
+      for (const { rel, text } of texts) need(!has(text, link), `future story ${slug} (${lang}): mentioned in ${rel}`);
+      continue;
+    }
+    expected.add(page);
+    if (!fs.existsSync(path.join(dist, page))) { fail.push(`live story ${slug} (${lang}): no page ${page}`); continue; }
+    liveStoryPages += 1;
+    const html = read(page);
+    need(html.includes(`<html lang="${lang}"`), `${page}: html lang is not ${lang}`);
+    for (const v of versions) {
+      const tag = new RegExp(`<link rel="alternate" hreflang="${v.lang}" href="https?://[^/"]+${v.link}"`);
+      need(tag.test(html) === other.live, `${page}: hreflang ${v.lang} is ${other.live ? 'missing' : 'there without its pair'}`);
+    }
+    need(html.includes(`<a href="${other.link}"`) === other.live, `${page}: wrong link to the ${other.lang} version`);
+    need(noindex.test(html) === !listed, `${page}: noindex does not match stories.listed`);
+    if (listed) {
+      need(read('stories/index.html').includes(`href="${link}"`), `${page}: not on stories/index.html`);
+      need(has(sitemaps, link), `${page}: not in the sitemap`);
+      need(has(rssXml, link) === (lang === 'en'), `${page}: rss.xml must have the English version only`);
+    } else {
+      // Story pages may link to each other: their own pages are unlisted too.
+      for (const { rel, text } of texts) need(rel.startsWith('stories/') || !has(text, link), `unlisted ${page}: mentioned in ${rel}`);
+    }
+  }
+}
+for (const { rel, text } of texts) {
+  if (rel.startsWith('stories/')) need(expected.has(rel), `${rel}: a stories page that should not be built`);
+  if (!rel.endsWith('.html')) continue;
+  const menu = text.match(/<nav class="main"[\s\S]*?<\/nav>/)?.[0] ?? '';
+  need(menu.includes(`href="${base}/stories/"`) === listed, `${rel}: menu link does not match stories.listed`);
+  // Links into the section in any form (relative, or with the full site address) lead to a page of this build.
+  const here = text.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+  for (const [, href] of here ? text.matchAll(/<a\s[^>]*?href="([^"]*)"/g) : []) {
+    if (!URL.canParse(href, here)) continue;
+    const to = new URL(href, here);
+    if (to.origin !== new URL(here).origin || !/^\/stories(\/|$)/.test(to.pathname.slice(base.length))) continue;
+    need(fs.existsSync(path.join(dist, to.pathname.slice(base.length), 'index.html')), `${rel}: link to a story page that is not there on this day: ${href}`);
+  }
+}
+const viFonts = fs.readdirSync(path.join(dist, 'fonts')).filter((f) => f.endsWith('-vi.woff2'));
+need((viFonts.length > 0) === (liveStoryPages > 0),
+  'the Vietnamese fonts must be on the site only with a live story');
+
+// The later days. Every pull request that touches the blog runs this, so what is merged also holds on its day.
+// The daily build only warns: a fault on a later day must not hold back what is due today.
+const daily = process.env.GITHUB_EVENT_NAME === 'schedule';
+const laterFail = [];
+const later = new Set();
+if (!process.argv[2] && storyDays.length > 0) {
+  const articleDays = fs.readdirSync('src/content/posts').filter((f) => f.endsWith('.md'))
+    .map((f) => fs.readFileSync(path.join('src/content/posts', f), 'utf8').match(/^date:\s*["']?(\d{4}-\d{2}-\d{2})/m)?.[1]);
+  for (const day of [...storyDays, ...articleDays].sort()) if (day && !isLiveDay(day)) later.add(day);
+}
+for (const day of later) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dist-'));
+  const clock = pathToFileURL(path.resolve('scripts/clock.mjs')).href;
+  const env = { ...process.env, BUILD_DAY: day, NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import ${clock}`.trim() };
+  for (const args of [['node_modules/astro/bin/astro.mjs', 'build', '--outDir', out], ['scripts/check-dist.mjs', out]]) {
+    const run = spawnSync(process.execPath, args, { env, encoding: 'utf8' });
+    if (run.status === 0) continue;
+    const lines = `${run.stdout}\n${run.stderr}`.trim().split('\n');
+    const fails = lines.filter((l) => l.startsWith('FAIL ')).map((l) => l.slice(5));
+    laterFail.push(...(fails.length > 0 ? fails : [`${args[0]} failed: ${lines.slice(-15).join('\n')}`]).map((l) => `on ${day}: ${l}`));
+    break;
+  }
+  fs.rmSync(out, { recursive: true, force: true });
+}
+if (daily) for (const f of laterFail) console.log(`::warning::${f.replaceAll('\n', '%0A')}`);
+else fail.push(...laterFail);
+
 if (fail.length) {
   console.error(fail.map((f) => `FAIL ${f}`).join('\n'));
   process.exit(1);
 }
-console.log(`dist ok: ${pages.length} pages, ${articles.length} article(s), ${notes.length} note(s), ${future} before their day`);
+console.log(`dist ok: ${pages.length} pages, ${articles.length} article(s), ${notes.length} note(s), ${future} before their day, ${liveStoryPages} story page(s)${later.size ? `, also checked as of ${[...later].join(', ')}` : ''}`);

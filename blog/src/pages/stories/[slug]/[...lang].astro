@@ -1,0 +1,51 @@
+---
+import { render } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import StoryFonts from '../../../components/StoryFonts.astro';
+import { SITE } from '../../../site';
+import { abs, fmtStoryDate, storyPath, url, type Lang } from '../../../lib';
+import { liveStories } from '../../../content';
+
+// One page per live language. A language is not built before its date, and the other page does not mention it.
+export async function getStaticPaths() {
+  return (await liveStories()).flatMap(({ slug, en, vi }) => [
+    ...(en ? [{ params: { slug, lang: undefined }, props: { slug, lang: 'en' as Lang, story: en, both: !!vi } }] : []),
+    ...(vi ? [{ params: { slug, lang: 'vi' }, props: { slug, lang: 'vi' as Lang, story: vi, both: !!en } }] : []),
+  ]);
+}
+const { slug, lang, story, both } = Astro.props;
+const { Content } = await render(story);
+const d = story.data;
+const other: Lang = lang === 'en' ? 'vi' : 'en';
+const words = (story.body ?? '').split(/\s+/).filter(Boolean).length;
+const minutes = Math.max(1, Math.round(words / 220));
+const text = {
+  en: { read: `${minutes} min read`, other: 'Đọc bản tiếng Việt' },
+  vi: { read: `${minutes} phút đọc`, other: 'Read this in English' },
+}[lang];
+const alternates = both ? (['en', 'vi'] as Lang[]).map((l) => ({ lang: l, path: storyPath(slug, l) })) : [];
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: d.title,
+  description: d.description,
+  inLanguage: lang,
+  datePublished: d.date.toISOString(),
+  author: { '@type': 'Person', name: SITE.author, url: SITE.github },
+  image: abs('/og/default.png', Astro.site),
+  wordCount: words,
+  mainEntityOfPage: new URL(Astro.url.pathname, Astro.site).toString(),
+};
+---
+<Base title={d.title} description={d.description} type="article" published={d.date} jsonLd={jsonLd} noindex={!SITE.stories.listed} lang={lang} alternates={alternates}>
+  <StoryFonts />
+  <article>
+    <p class="kicker">{SITE.stories.listed ? <a href={url('/stories/')}>{SITE.stories.title[lang]}</a> : SITE.stories.title[lang]}</p>
+    <h1>{d.title}</h1>
+    <p class="meta">
+      <time datetime={d.date.toISOString().slice(0, 10)}>{fmtStoryDate(d.date, lang)}</time> · {text.read}
+      {both && <> · <a href={url(storyPath(slug, other))} hreflang={other} lang={other}>{text.other}</a></>}
+    </p>
+    <div class="prose"><Content /></div>
+  </article>
+</Base>

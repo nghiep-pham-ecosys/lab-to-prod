@@ -27,3 +27,10 @@ export const notFutureNote = (page) => {
   const day = id && noteDay(id);
   return !day || isLiveDay(day);
 };
+
+/**
+ * Whether a page belongs to the stories section (docs/stories.md).
+ * @param {string} page absolute page URL
+ * @param {string} base base path of the site, as in astro.config.mjs
+ */
+export const isStoryPage = (page, base) => new URL(page).pathname.startsWith(`${base.replace(/\/$/, '')}/stories/`);

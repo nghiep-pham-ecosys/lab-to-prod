@@ -8,6 +8,7 @@ Astro site, deployed to GitHub Pages at `https://nghiep-pham-ecosys.github.io/la
 | `/notes/` | short notes, read from the post folders in `../content/` (the `## linkedin` section) |
 | `/posts/` | long articles, markdown files in `src/content/posts/` |
 | `/series/` | one page per series in `../content/calendar.yaml` |
+| `/stories/` | long essays in English and Vietnamese, `src/content/stories/`; unlisted by default, see `../docs/stories.md` |
 | `/about/` | short CV and links |
 | `/rss.xml`, `/sitemap-index.xml`, `/robots.txt` | generated |
 
@@ -35,6 +36,8 @@ Build and smoke test, the same steps as `blog.yml`:
 cd blog && npx astro build && node scripts/check-dist.mjs
 ```
 
+Test the stories section with sample chapters, switch off and on: `npm run check:stories`.
+
 Set `SHOW_FUTURE=1` before the build to preview content dated in the future.
 
 ## Settings in `src/site.ts`
@@ -44,6 +47,7 @@ Set `SHOW_FUTURE=1` before the build to preview content dated in the future.
 | `linkedin` | full profile URL; the link is hidden while empty |
 | `goatcounter` | GoatCounter site code; no script is loaded while empty |
 | `searchConsole` | Google Search Console verification token |
+| `stories.listed` | `true` puts the stories section in the menu, home page, RSS and sitemap; the default is `false` |
 
 A custom domain later: change `site` and `base` in `astro.config.mjs`.
 

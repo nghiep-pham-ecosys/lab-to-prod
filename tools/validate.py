@@ -6,6 +6,7 @@ Usage:
     python tools/validate.py --check-links  # also require sources and work-ledger PRs to answer HTTP 200
     python tools/validate.py --week 2026-W47
     python tools/validate.py --base origin/main   # also refuse edits to posts that are already live
+    python tools/validate.py --story-digest blog/src/content/stories/<slug>   # only print the digest of a chapter
 
 A live post (status published, or approved with its post day reached) is never edited: post.md, image.png and the
 Short files stay as they were on the base. A correction goes into correction.md in the same folder. The base is
@@ -26,6 +27,7 @@ import re
 import struct
 import subprocess
 import sys
+import unicodedata
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -628,6 +630,109 @@ def article_files(root: Path, week: str | None = None) -> list[Path]:
     return out
 
 
+# ---------------------------------------------------------------- stories
+
+# A chapter is one folder with both languages and the author's approval of exactly that text (docs/stories.md).
+STORY_TEXTS = ("en.md", "vi.md")
+STORY_APPROVAL = "approval.yaml"
+STORY_KEYS = {"title", "description", "date"}
+# The limits of the `stories` schema in blog/src/content.config.ts; a test compares the two.
+STORY_LIMITS = {"title": (1, 70), "description": (50, 160)}
+
+
+def stories_dir(root: Path) -> Path:
+    return root / "blog" / "src" / "content" / "stories"
+
+
+def story_digest(folder: Path) -> str:
+    """SHA-256 over the slug (the folder name, so the address) and both language files, front matter included."""
+    h = hashlib.sha256(f"{folder.resolve().name}\n".encode())
+    for name in STORY_TEXTS:
+        data = (folder / name).read_bytes()
+        h.update(f"{name} {len(data)}\n".encode())
+        h.update(data)
+    return h.hexdigest()
+
+
+def check_story(folder: Path, rep: Report, today: dt.date) -> None:
+    """One chapter: two languages, and an approval that covers this text and came before publication."""
+    if not WORK_ID_RE.match(folder.name):
+        rep.error(folder, "the folder name must be lowercase words joined by hyphens")
+    known = {*STORY_TEXTS, STORY_APPROVAL}
+    for path in sorted(folder.iterdir()):
+        if path.name not in known or path.is_symlink() or not path.is_file():
+            rep.error(path, f"a chapter folder holds only the files {', '.join(sorted(known))}")
+    dates: list[dt.date] = []
+    complete = True
+    for name in STORY_TEXTS:
+        path = folder / name
+        if not path.is_file():
+            rep.error(folder, f"{name} is missing; a chapter has both languages")
+            complete = False
+            continue
+        if b"\r" in path.read_bytes():
+            rep.error(path, "has CR characters; save the file with LF line endings")
+        try:
+            text = path.read_text(encoding="utf-8")
+            meta, _ = parse_post_text(text)
+        except (ValueError, yaml.YAMLError) as exc:
+            rep.error(path, str(exc))
+            continue
+        if set(meta) != STORY_KEYS:
+            rep.error(path, f"front matter must have exactly the keys {', '.join(sorted(STORY_KEYS))}")
+        for key, (low, high) in STORY_LIMITS.items():
+            value = meta.get(key)
+            if not isinstance(value, str):
+                rep.error(path, f"{key} must be text; put it in quotes")
+            elif not low <= len(value.encode("utf-16-le")) // 2 <= high or not value.strip():      # as JavaScript counts
+                rep.error(path, f"{key} must have {low} to {high} characters")
+        if not text.split("---\n", 2)[2].strip():
+            rep.error(path, "the text is empty")
+        if unicodedata.normalize("NFC", text) != text:
+            rep.error(path, "accented letters are stored in pieces; save the file in Unicode NFC form")
+        if type(meta.get("date")) is dt.date:
+            dates.append(meta["date"])
+        else:
+            rep.error(path, "date must be YYYY-MM-DD")
+
+    path = folder / STORY_APPROVAL
+    if not path.is_file():
+        rep.error(folder, f"{STORY_APPROVAL} is missing; a chapter needs the author's approval date")
+        return
+    try:
+        approval = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (ValueError, yaml.YAMLError) as exc:
+        rep.error(path, f"cannot read the approval: {exc}")
+        return
+    approval = approval if isinstance(approval, dict) else {}
+    approved = approval.get("approved")
+    if type(approved) is not dt.date:
+        rep.error(path, "approved must be the approval date, YYYY-MM-DD")
+    else:
+        if approved > today:
+            rep.error(path, f"approved {approved} is in the future")
+        if dates and approved > min(dates):
+            rep.error(path, f"approved {approved} is after the publish date {min(dates)}")
+    if complete and str(approval.get("digest")) != story_digest(folder):
+        rep.error(path, "digest does not match the text; changed text needs a new approval by the author")
+
+
+def check_stories(root: Path, rep: Report, today: dt.date | None = None) -> int:
+    """Check every chapter, whatever --week says, and return how many there are."""
+    base = stories_dir(root)
+    today = today or dt.datetime.now(LOCAL_TZ).date()
+    if base.is_symlink() or (base.exists() and not base.is_dir()):
+        rep.error("blog/src/content/stories", "must be a real folder, not a link or a file")  # base itself would print the target
+        return 0
+    entries = sorted(base.iterdir()) if base.is_dir() else []
+    for path in entries:
+        if path.is_dir() and not path.is_symlink():
+            check_story(path, rep, today)
+        else:
+            rep.error(path, "only chapter folders belong in the stories folder")
+    return len(entries)
+
+
 def http_status(url: str, timeout: float = 20.0) -> int | str:
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (link check)"})
     try:
@@ -757,6 +862,7 @@ def validate(root: Path = ROOT, week: str | None = None, check_links: bool = Fal
         check_post(folder, by_date, rep, check_links, ledger)
     for article in article_files(root, week):
         check_article(article, by_date, rep, ledger)
+    check_stories(root, rep, now.astimezone(LOCAL_TZ).date() if now else None)
     check_repo_text(root, rep, private_link_re(work))
     if base:
         check_live_posts(root, base, rep, now)
@@ -770,7 +876,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--base", help="git ref to compare with (its merge base with HEAD when there is one, else the "
                                    "ref itself): posts that were live there may not change")
     ap.add_argument("--root", type=Path, default=ROOT)
+    ap.add_argument("--story-digest", type=Path, metavar="FOLDER",
+                    help="print the digest of one story chapter folder for its approval.yaml, and check nothing")
     args = ap.parse_args(argv)
+    if args.story_digest:
+        try:
+            print(story_digest(args.story_digest))
+        except OSError as exc:
+            print(f"ERROR: cannot read the chapter: {exc}", file=sys.stderr)
+            return 1
+        return 0
     missing = missing_modules()
     if missing:
         print(f"ERROR: {', '.join(missing)} not installed in this python ({sys.executable}). Run: "
