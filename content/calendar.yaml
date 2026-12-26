@@ -325,6 +325,30 @@ weeks:
         topic: "merge > log; cat log exits with cat's status: end the line on the verdict, or keep $?"
         work: ecosys-merge-exit-status
 
+  - week: 2027-W02
+    stage: three-a-week
+    experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); fourth week, review after it"
+    # Drafted on 26 Dec from merged work no earlier post used. No Saturday article and no Shorts.
+    items:
+      - date: 2027-01-11
+        series: simulation
+        part: 8
+        slug: sim-p8
+        topic: "Shortcut distillation: minimum stages and minimum reflux are two limits, the design sits between them"
+        work: psl-shortcut-column
+      - date: 2027-01-13
+        series: ai-engineering
+        part: 15
+        slug: ai-eng-p15
+        topic: "A cloned voice that reads a line twice: length alone cannot find it, the words heard can"
+        work: nms-line-reads-gate
+      - date: 2027-01-15
+        series: cloud-devops
+        part: 10
+        slug: cloud-p10
+        topic: "An atomic replace still loses lines: take the lock, then read, then write"
+        work: ecosys-day-list-lock
+
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with
 # a work: ref, once the work behind it is merged.

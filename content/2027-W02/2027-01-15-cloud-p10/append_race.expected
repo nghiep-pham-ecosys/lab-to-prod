@@ -1,0 +1,3 @@
+os.replace, no lock         1 of 12 lines kept
+read, then lock the write   1 of 12 lines kept
+lock, then read and write  12 of 12 lines kept
