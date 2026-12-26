@@ -14,9 +14,10 @@ interface Props {
   jsonLd?: Record<string, unknown>;
   noindex?: boolean; // keep the page out of search results (a note before its day, an unlisted story)
   lang?: Lang; // language of the page content; the menu and footer stay English
+  rights?: string; // rights line in the page language, instead of the CC BY one (stories)
   alternates?: { lang: Lang; path: string }[]; // every language version of this page, itself included
 }
-const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd, noindex = false, lang = 'en', alternates = [] } = Astro.props;
+const { title, description = SITE.description, image = '/og/default.png', imageAlt = SITE.title, type = 'website', published, jsonLd, noindex = false, lang = 'en', rights, alternates = [] } = Astro.props;
 const fullTitle = title ? `${title} · ${SITE.short}` : `${SITE.title} — AI engineering, ML and climate notes`;
 const canonical = new URL(Astro.url.pathname, Astro.site).toString();
 const ogImage = abs(image, Astro.site);
@@ -71,7 +72,9 @@ const fontVars = `:root{--display:'${BRAND.fonts.display}';--body:'${BRAND.fonts
     <main><div class="wrap"><slot /></div></main>
     <footer class="site" lang={chromeLang}>
       <div class="wrap">
-        <span>© 2026 {SITE.author}. Writing CC BY 4.0, code MIT. Views are my own.</span>
+        {rights
+          ? <span>© 2026 {SITE.author}. <span lang={lang}>{rights}</span> Code MIT. Views are my own.</span>
+          : <span>© 2026 {SITE.author}. Writing CC BY 4.0, code MIT. Views are my own.</span>}
         <span>
           <a href={url('/rss.xml')}>RSS</a> · <a href={SITE.repo}>Source</a>
           {SITE.linkedin && <> · <a href={SITE.linkedin} rel="me">LinkedIn</a></>}

@@ -3,13 +3,14 @@ import Base from '../../layouts/Base.astro';
 import StoryFonts from '../../components/StoryFonts.astro';
 import StoryList from '../../components/StoryList.astro';
 import { SITE } from '../../site';
+import { storyRights } from '../../lib';
 import { liveStories } from '../../content';
 
 // A rest route, so that the index page is not built at all while the section is unlisted.
 export const getStaticPaths = () => (SITE.stories.listed ? [{ params: { index: undefined } }] : []);
 const chapters = await liveStories();
 ---
-<Base title={SITE.stories.title.en} description="Long essays by Nghiep Pham, each one in English and in Vietnamese.">
+<Base title={SITE.stories.title.en} description="Long essays by Nghiep Pham, each one in English and in Vietnamese." rights={storyRights.en}>
   {chapters.length > 0 && <StoryFonts />}
   <h1>{SITE.stories.title.en}</h1>
   <p class="lede">Long essays, each one in English and in Vietnamese.</p>

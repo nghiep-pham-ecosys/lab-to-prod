@@ -37,6 +37,17 @@ def approve(folder, day=dt.date(2026, 1, 3), digest=None):
     (folder / "approval.yaml").write_text(yaml.safe_dump({"approved": day, "digest": digest or v.story_digest(folder)}))
 
 
+def correct(folder, updated="2026-01-10", correction="2026-01-09", name="en.md"):
+    """Correct one language after its publish date. None leaves the key out."""
+    if updated is not None:
+        path = folder / name
+        path.write_text(re.sub(r"(?m)^(date: .*)$", rf"\1\nupdated: {updated}", path.read_text(encoding="utf-8")), encoding="utf-8")
+    approve(folder)
+    if correction is not None:
+        with (folder / "approval.yaml").open("a") as f:
+            f.write(f"correction: {correction}\n")
+
+
 def errors(folder, today=TODAY):
     rep = v.Report()
     v.check_stories(folder.parents[4], rep, today)
@@ -95,6 +106,62 @@ def test_text_changed_after_the_approval_needs_a_new_one(chapter, name, old, new
     assert errors(chapter) == []
 
 
+@pytest.mark.parametrize("updated, correction", [
+    ("2026-01-10", "2026-01-09"),
+    ("2026-01-10", "2026-01-10"),
+    ("2026-01-04", "2026-01-03"),       # the publish date, and the day of the first approval
+    ("2026-06-01", "2026-06-01"),       # today
+])
+def test_an_approved_correction_passes(chapter, updated, correction):
+    edit(chapter / "en.md", "Every morning", "Each morning")
+    correct(chapter, updated, correction)
+    assert errors(chapter) == []
+
+
+def test_the_newest_updated_date_limits_the_correction(chapter):
+    correct(chapter, "2026-01-08", None)
+    correct(chapter, "2026-01-10", "2026-01-09", name="vi.md")
+    assert errors(chapter) == []
+
+
+@pytest.mark.parametrize("updated, correction, message", [
+    ("2026-01-10", None, "a language has updated"),
+    (None, "2026-01-09", "correction needs updated"),
+    ("soon", "2026-01-09", "updated must be"),
+    ("", "2026-01-09", "updated must be"),
+    ("2026-01-10 10:00:00", "2026-01-09", "updated must be"),
+    ('"2026-01-10"', "2026-01-09", "updated must be"),
+    ("2026-01-10", '"2026-01-09"', "correction must be"),
+    ("2026-01-10", "soon", "correction must be"),
+    ("2026-01-10", "", "correction must be"),
+    ("2026-01-10", "2026-01-09 10:00:00", "correction must be"),
+    ("2026-01-03", "2026-01-03", "updated 2026-01-03 is before the publish date 2026-01-04"),
+    ("2026-06-02", "2026-01-09", "updated 2026-06-02 is in the future"),
+    ("2026-06-02", "2026-06-02", "correction 2026-06-02 is in the future"),
+    ("2026-01-10", "2026-01-02", "before the first approval 2026-01-03"),
+    ("2026-01-10", "2026-01-11", "after the newest updated date 2026-01-10"),
+])
+def test_a_wrong_correction_fails(chapter, updated, correction, message):
+    correct(chapter, updated, correction)
+    assert any(message in e for e in errors(chapter))
+
+
+@pytest.mark.parametrize("line", ["corrected: 2026-01-09", "note: x", "2026: x"])
+def test_an_unknown_approval_key_fails(chapter, line):
+    path = chapter / "approval.yaml"
+    path.write_text(path.read_text(encoding="utf-8") + line + "\n", encoding="utf-8")
+    assert [e for e in errors(chapter) if f"unknown key {line.split(':')[0]};" in e]
+
+
+def test_a_corrected_text_still_needs_its_digest_and_first_approval(chapter):
+    correct(chapter)
+    edit(chapter / "en.md", "Every morning", "Each morning")
+    assert any("digest does not match" in e for e in errors(chapter))
+    correct(chapter, None)
+    edit(chapter / "approval.yaml", "approved: 2026-01-03", "approved: 2026-01-05")
+    assert [e for e in errors(chapter) if "approved 2026-01-05 is after the publish date" in e]
+
+
 @pytest.mark.parametrize("ending", [b"\r\n", b"\r"])
 def test_cr_characters_fail(chapter, ending):
     path = chapter / "vi.md"
@@ -138,8 +205,8 @@ def test_the_limits_are_those_of_the_astro_schema():
     text = (ROOT / "blog" / "src" / "content.config.ts").read_text(encoding="utf-8")
     block = re.search(r"const stories = .*?z\.object\(\{(.*?)\}\)\.strict\(\)", text, re.S).group(1)
     keys = dict(re.findall(r"(?m)^\s*(\w+): (z\..*?),(?:\s*//.*)?$", block))
-    assert set(keys) == v.STORY_KEYS
-    schema = {k: re.fullmatch(r"z\.string\(\)\.min\((\d+)\)\.max\((\d+)\)", rule) for k, rule in keys.items() if k != "date"}
+    assert set(keys) == v.STORY_KEYS | {v.STORY_UPDATED} and keys[v.STORY_UPDATED].endswith(".optional()")
+    schema = {k: re.fullmatch(r"z\.string\(\)\.min\((\d+)\)\.max\((\d+)\)", rule) for k, rule in keys.items() if k in v.STORY_LIMITS}
     assert {k: tuple(map(int, m.groups())) for k, m in schema.items()} == v.STORY_LIMITS
 
 
