@@ -965,6 +965,12 @@
       "photo_id": "122118932631556480",
       "scheduled_for": "2027-01-01T08:30:00+07:00",
       "url": "https://www.facebook.com/122118932631556480"
+    },
+    "linkedin": {
+      "at": "2027-01-01T01:15:18+00:00",
+      "comment": true,
+      "id": "urn:li:share:7544571928943017985",
+      "url": "https://www.linkedin.com/feed/update/urn:li:share:7544571928943017985/"
     }
   },
   "2027-01-04": {
