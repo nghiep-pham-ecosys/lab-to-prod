@@ -1,0 +1,141 @@
+{
+  "week": "2027-W03",
+  "judged_at": "2027-01-02T01:58:30+00:00",
+  "judge": "subagent that did not see the drafting session",
+  "rubric": [
+    "technical_accuracy",
+    "sources",
+    "one_clear_idea",
+    "voice",
+    "no_banned_info"
+  ],
+  "pass_rule": "mean >= 4 and no score below 3",
+  "posts": {
+    "2027-01-18-physical-ai-p2": {
+      "sha256": "b901210521d51fb4feffeeb978538fd5953d17c92c693c26707ae7fdc57d9d9d",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 4,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.6,
+      "notes": "Opened physic-ai-for-everyone PR 25 (merged 2026-12-29T03:34Z, ca22e4d), description and searched its full diff. Every number in the post is in the merged design note, lesson page or phase-2 plan. 0.01 m was computed from recorded wheel angles on the drive that chose 0.93, and the replaced plan line says the controller had not run with 0.93 yet. Other drives with 0.93 ended 0.12 to 0.15 m off. The best factor over ten drives was 0.909 to 0.930, and steady turns reported 0.89 to 0.90. The three routes with 0.92 ended 0.022 to 0.065 m off, against 0.584 to 0.944 m without a factor. Formulas match advance() in odometry.py. The diff_drive_controller page describes wheel_separation_multiplier as the post does. factor.py runs and matches factor.expected. Card and alt text match the post. The limits are honest: simulation only, one or two runs, no head-to-head test, cause not confirmed. Nothing wrong found. I did not run Gazebo. Sources is 4 because the 0.93 runs and the ten-drive range exist only as written results in the design note; factor.py is a toy with made-up shares and reproduces none of the post's numbers. One idea is 4 because the LinkedIn text carries many figures, and the steady-turn paragraph (0.89 to 0.90) is a side detail. To raise the score: link the recorded data or an analysis script for the ten drives, and shorten or cut the steady-turn paragraph.",
+      "format": {
+        "linkedin": {
+          "words": 268,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 113,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            272
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "factor.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-20-ai-eng-p16": {
+      "sha256": "0088ad9c27cc5413c45e51743f07c3ac4a52c9f78a9a5156db5ddacc95be38a1",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Opened nghiep-motion-studio PR 165 (c15b827) and PR 171 (560d894), both merged 2026-12-27, plus issues 131 and 163. _line_key hashes engine, tag, voice, language and text; the tag holds the seed, default 1234; a scene's voice_seed takes its place. The PR text says 9,912 line names were identical between main and the first commit, and the post says it was the first commit. Issue 131 confirms that deleting a file gives the same take and that changing the seed remakes every line. PR 165 states that no real voice model ran and that talk files did not carry the seed yet; PR 171 adds that. I repeated the null experiment on a copy of c15b827 with the four test modules named in the fact-check. The unchanged copy gave 147 tests, all OK, 1 skipped. With None added to the hash, exactly one test failed: test_line_names_without_voice_seed_never_change. PINNED holds three names. Both runs need MOTION_STUDIO_ALLOW_TMP_INPUTS=1, the repo's own test switch; without it, 4 unrelated tests fail on the /tmp guard in both copies. cache_key.py runs and matches its expected file; card and alt text match it. Nothing wrong found. Sources is 4 because the 9,912 comparison, which is the hook, is only a statement in the PR text. Its script is not in the PR or the post folder, and the post does not say so, while the Friday post does for its own run. '147 tests' is four test modules, not the full suite (1,020 tests); only Telegram hints at that. To raise the score: add 'the script of that comparison is not in the repo' and say '147 tests in the four related test files'.",
+      "format": {
+        "linkedin": {
+          "words": 266,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 109,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            263
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 2,
+          "scripts": [
+            "cache_key.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    },
+    "2027-01-22-cloud-p11": {
+      "sha256": "bd4ee488ac6d32b5dc433016e8398b25780d5ec08a70b97015775f7f0814618f",
+      "scores": {
+        "technical_accuracy": 5,
+        "sources": 4,
+        "one_clear_idea": 5,
+        "voice": 5,
+        "no_banned_info": 5
+      },
+      "mean": 4.8,
+      "notes": "Opened ecosys PR 227 (merged 2026-12-26T06:32Z, 8b67be6) and issue 224. I gave the three card lines as hook input to copies of ship-guard.py from before and after the PR. The old hook blocks 'gh pr merge 1' and lets 'gh >/dev/null pr merge 1' and 'gh pr 2>&1 merge 1' through; the new one blocks all three, and both allow 'gh pr view 1'. _redirects_last() moves redirects to the end of each simple command and keeps them, as the post says. The PR text has the 9,000 lines, about 2,760 missed merges, 5 for the new hooks with 4 fixed since, and the replay of 42,219 commands through 7 guards with nothing new blocked. The README lists the rare forms that are still misread. bash(1) and POSIX say what the post says about redirects. redirects.py runs and matches its expected file. Card and alt text are correct. The bypass shown is already fixed and already public in the issue. Nothing wrong found. Sources is 4 because the 9,000-line run and the 42,219-command replay cannot be reproduced from the repo; LinkedIn and Telegram say this for the 9,000-line run, X and Facebook do not. Small imprecision: the source does not say how many of the 9,000 lines were real merges, so a reader may take 2,760 of 9,000 as a miss rate. To raise the score: commit the script, or say that the total number of merges among the 9,000 lines was not recorded.",
+      "format": {
+        "linkedin": {
+          "words": 262,
+          "hook_lines": 1,
+          "long_paragraphs": 0,
+          "ends_with_question": true,
+          "warnings": []
+        },
+        "facebook": {
+          "words": 113,
+          "warnings": []
+        },
+        "x": {
+          "posts": 1,
+          "chars": [
+            272
+          ],
+          "hook_has_number": true,
+          "warnings": []
+        },
+        "sources": {
+          "states_numbers": true,
+          "sources": 3,
+          "scripts": [
+            "redirects.py"
+          ],
+          "warnings": []
+        },
+        "warnings": []
+      }
+    }
+  }
+}

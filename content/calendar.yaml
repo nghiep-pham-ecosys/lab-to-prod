@@ -349,6 +349,30 @@ weeks:
         topic: "An atomic replace still loses lines: take the lock, then read, then write"
         work: ecosys-day-list-lock
 
+  - week: 2027-W03
+    stage: three-a-week
+    experiment: "three posts a week, Monday, Wednesday and Friday (reports/2026-W50.md); the four-week review is due around 17 Jan"
+    # Drafted on 2 Jan from merged work no earlier post used. No Saturday article and no Shorts.
+    items:
+      - date: 2027-01-18
+        series: physical-ai
+        part: 2
+        slug: physical-ai-p2
+        topic: "A turn factor fitted on paper to one recorded drive: drive a calibration on a route that did not choose it"
+        work: pai-odometry-error
+      - date: 2027-01-20
+        series: ai-engineering
+        part: 16
+        slug: ai-eng-p16
+        topic: "A new optional field in a cache key renames every old file: put it in place and pin old keys in a test"
+        work: [nms-voice-seed-cache-key, nms-voice-seed-in-talks]
+      - date: 2027-01-22
+        series: cloud-devops
+        part: 11
+        slug: cloud-p11
+        topic: "gh >/dev/null pr merge 1: a redirect hides a command from a text guard; let the real shell check the parser"
+        work: ecosys-guard-redirects
+
 # Items without merged work behind them (rule of 2026-11-17: posts come only from merged project
 # work, see content/work.yaml). A parked item has no date or part. It goes back into a week, with
 # a work: ref, once the work behind it is merged.

@@ -1,0 +1,4 @@
+bash: 20 lines merge, 20 lines do not
+first words:       missed 12 of 20 merges, 0 false alarms
+redirects skipped: missed  0 of 20 merges, 0 false alarms
+one that got past: gh >/dev/null pr merge 1
