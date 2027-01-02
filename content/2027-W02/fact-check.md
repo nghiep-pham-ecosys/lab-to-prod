@@ -37,6 +37,7 @@ Work: `nms-line-reads-gate` (nghiep-motion-studio PR #156, 2200712, merged 2026-
 | --- | --- | --- |
 | A finished video with 22 s of dead air passed the gate | Done work | PR body: "A finished video with 22 s of dead air passed it." |
 | The clone of my own voice sometimes reads a short line twice or leaves a long silence | Done work | PR body, first sentence; `docs/spec.md`: "a clone of the author's own voice" |
+| The tool narrates my talk videos with that clone | Done work | README: talks are "narrated" by "the owner's clone"; `docs/spec.md` on lessons: "voices are preset Kokoro voices, never the clone" |
 | The gate checked duration, loudness and drift, so it saw neither | Done work | PR body: "The gate checked duration, loudness and drift, so it did not see either." The gate has other checks too (black frames, camera moves); none of them hears a line |
 | Good lines up to 2.39x, double readings 1.94 to 3.58x, the silent line 6.14x | Done work | `docs/spec.md` in the diff: "the accepted lines reach 2.39 times; one line at 6.14 times held 22 s of silence", "Double readings ... lie at 1.94-3.58 times, so length alone cannot find them all" |
 | Too long: over 2.5x and at least 1.5 s over | Done work | `MAX_LENGTH_RATIO = 2.5`, `MIN_EXCESS_S = 1.5` |
@@ -49,6 +50,8 @@ Work: `nms-line-reads-gate` (nghiep-motion-studio PR #156, 2200712, merged 2026-
 
 Cut or softened: how often the voice does this (not measured); the similarity limit of 80 % for a heard copy; the
 rewording step after a failure. "Flagged no double reading" rests on the check's own result, not on a listener.
+
+Corrected on 2 Jan 2027, before the post day: LinkedIn and Facebook said "lesson videos", but lessons use preset voices.
 
 ## 2027-01-15-cloud-p10 (Atomic writes, 11 lost lines)
 
