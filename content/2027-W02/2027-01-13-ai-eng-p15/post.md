@@ -26,7 +26,7 @@ card:
 
 22 seconds of dead air sat in a finished video, and my quality gate passed it.
 
-nghiep-motion-studio makes my lesson videos with a clone of my own voice. Sometimes the clone reads a short line twice, or leaves a long silence after it. The gate checked duration, loudness and subtitle drift, so it saw neither.
+nghiep-motion-studio narrates my talk videos with a clone of my own voice. Sometimes the clone reads a short line twice, or leaves a long silence after it. The gate checked duration, loudness and subtitle drift, so it saw neither.
 
 The obvious fix is a length limit: compare each line's audio with the time its text should need. The measurements say that is not enough.
 
@@ -61,7 +61,7 @@ A length limit finds silence, but can miss a line the cloned voice read twice: g
 
 ## facebook
 
-My lesson videos use a copy of my own voice. Sometimes the copy reads a short line twice, or goes silent after it. One finished video had 22 seconds of silence, and my automatic check let it through.
+My talk videos use a copy of my own voice. Sometimes the copy reads a short line twice, or goes silent after it. One finished video had 22 seconds of silence, and my automatic check let it through.
 
 Measuring how long each line takes finds the silence. It does not reliably find the repeats, because some good lines are slow too.
 
