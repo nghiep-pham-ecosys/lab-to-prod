@@ -1,6 +1,6 @@
 {
   "week": "2027-W02",
-  "judged_at": "2026-12-26T05:04:10+00:00",
+  "judged_at": "2027-01-02T02:02:47+00:00",
   "judge": "subagent that did not see the drafting session",
   "rubric": [
     "technical_accuracy",
@@ -54,7 +54,7 @@
       }
     },
     "2027-01-13-ai-eng-p15": {
-      "sha256": "3edafec4d225f809b32e9535a74a1bbea56e52ffc83feccc02f69d212fa691c7",
+      "sha256": "7ad5df1b0907fe5d6356fb177848a734c574ba74052f7088c3fe8f27d495d2c3",
       "scores": {
         "technical_accuracy": 5,
         "sources": 5,
@@ -63,7 +63,7 @@
         "no_banned_info": 5
       },
       "mean": 5.0,
-      "notes": "Third round, full text judged again. Work: nghiep-motion-studio PR 156 (view and diff read in round 1). line_reads.py matches line_reads.expected. 'It flagged no double reading there. The tests for that rule use synthetic lines.' is exactly what the PR and tests/test_reads.py show. All limits, ranges and counts match the PR text, docs/spec.md and reads.py. The X text is correct and within 280 characters. Channels, card, alt text, fact-check.md and x-schedule.md agree. Nothing wrong found.",
+      "notes": "Work opened: nghiep-motion-studio PR 156 (MERGED 2026-12-25T02:14Z), its full diff and issue 138. The post is about exactly this change. Confirmed in the PR body or diff: the 22 s of dead air in a finished video that passed the gate; the gate checked duration, loudness and drift; good lines up to 2.39x; double readings 1.94-3.58x and the silent line 6.14x (docs/spec.md in the diff); too long = MAX_LENGTH_RATIO 2.5 and MIN_EXCESS_S 1.5; read twice = holds_twice() and MIN_TWICE_RATIO 1.3; heard words reused from the drift check, so no second recogniser run; six finished videos, 1,315 lines and cues, one hit (the real silence), no false alarm; tests/test_reads.py says 'Synthetic lines only, no model'; the gate names the failing lines. Cloned voice: 'my talk videos' is right. In the source repo README, study-note talks are narrated by the owner's clone; every sample talk file with 'Host:' lines sets 'Narrator: Nghiep' (explainer and specialty talks from 2026-12-09, and d2l). English lessons use preset Kokoro voices, 'never the clone' (docs/spec.md), and the post does not say lessons use the clone. Ran line_reads.py: output is identical to line_reads.expected, and its constants match the PR. Image, alt text and card agree with the text. x.md equals the X section (275 characters by plain count). The PR link returns 200. format_check reports OK. No employer or client material, names, private links or secrets found. Nothing wrong found. Optional polish, not blocking: (1) the 1.94-3.58x and 6.14x figures are in the PR's docs/spec.md diff, not in the PR body, and the raw measurements are not published, so a reader can check the stated numbers but not re-measure them; (2) 2.39x and 6.14x were measured on 644 lines of three videos, and the double readings come from renders of 28 and 29 December, a different set from the six-video check; the post does not say so, but it does not claim they are the same set; (3) the card line 'Length finds silence. Words heard find repeats.' is a simplification, because the length rule also catches repeats over 2.5x. I did not listen to the videos or re-run the gate on them. judge.json was not opened.",
       "format": {
         "linkedin": {
           "words": 258,
