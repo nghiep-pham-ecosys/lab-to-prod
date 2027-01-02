@@ -392,3 +392,35 @@ entries:
     what: >-
       A command appends one line to a task list that two agent sessions share: an exclusive flock on a sibling file, a
       fresh read inside the lock and an atomic os.replace; a test with the lock off shows that lines are lost.
+  - id: pai-odometry-error
+    repo: physic-ai-for-everyone
+    ref: https://github.com/nghiep-pham-ecosys/physic-ai-for-everyone/pull/25
+    merged: 2026-12-29
+    what: >-
+      Lesson 06: a ROS 2 node computes the robot's pose from its wheel angles and a program compares it with the true
+      pose from Gazebo; the controller gets wheel_separation_multiplier 0.92, tested on routes that did not choose it,
+      with the measurements in the design note and two exercises.
+  - id: nms-voice-seed-cache-key
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/165
+    merged: 2026-12-27
+    what: >-
+      A scene can carry its own voice_seed, which takes the place of the engine's seed in the sound and in the hash of
+      the line's file name, so one line can be retaken; files without the field keep their cache names, and a test
+      holds three names made by the earlier code.
+  - id: nms-voice-seed-in-talks
+    repo: nghiep-motion-studio
+    ref: https://github.com/nghiep-pham-ecosys/nghiep-motion-studio/pull/171
+    merged: 2026-12-27
+    what: >-
+      A [seed N] mark after a spoken sentence of a talk or lesson file becomes the voice_seed of its scene, so a rebuild
+      keeps the chosen take; lessons refuse the mark today because their voices are presets, and 80 sample files without
+      a mark build byte-identical output.
+  - id: ecosys-guard-redirects
+    repo: ecosys
+    ref: https://github.com/nghiep-pham-ecosys/ecosys/pull/227
+    merged: 2026-12-26
+    what: >-
+      The shared reader of the shell hooks moves the redirects of each simple command to its end before any guard reads
+      it, so a merge or commit behind a redirect is seen; checked with 9,000 random lines in real shells with stub
+      programs and a replay of 42,219 past commands.
